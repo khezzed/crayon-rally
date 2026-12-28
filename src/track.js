@@ -599,108 +599,8 @@ export function buildTrack(ink) {
     ink.join(marks);
   }
 
-  // ---- 3B. High-Launch Wooden Stunt Ramps + Twisted Corkscrew Barrel-Roll Spin Ramps! ----
+  // ---- 3B. Clean Boulevard (Standalone Stunt & Spinner Ramps Removed) ----
   const ramps = [];
-  {
-    const rampGroup = ink.group(worldGroup);
-    const rampSpecs = [
-      // 1. Tall High-Air Straight Jump Ramp (Grand Boulevard right lane)
-      { u: 0.050, lat: 7.5, width: 7.8, length: 17.5, height: 4.35, type: 'jump', spinDir: 0 },
-      // 2. Twisted Corkscrew Barrel-Roll Spin Ramp (Grand Boulevard left lane — test within 3 seconds!)
-      { u: 0.068, lat: -7.5, width: 8.0, length: 17.5, height: 4.65, heightLow: 2.1, type: 'barrel', spinDir: 1 },
-      // 3. Second Twisted Corkscrew Barrel-Roll Spin Ramp (Harbor Approach straight!)
-      { u: 0.642, lat: -7.5, width: 8.0, length: 17.5, height: 4.65, heightLow: 2.1, type: 'barrel', spinDir: -1 },
-    ];
-    for (const rs of rampSpecs) {
-      const idx = Math.floor(rs.u * N) % N;
-      const s = samples[idx];
-      const basePos = s.pos.clone().addScaledVector(s.right, rs.lat);
-      basePos.y = s.pos.y + rs.lat * s.right.y;
-      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
-
-      const rg = ink.group(rampGroup, basePos.x, basePos.y, basePos.z);
-      rg.rotation.y = yaw;
-
-      const hw = rs.width * 0.5;
-      const hl = rs.length * 0.5;
-      const isBarrel = rs.type === 'barrel';
-      const hL = isBarrel ? (rs.spinDir > 0 ? rs.height : rs.heightLow) : rs.height;
-      const hR = isBarrel ? (rs.spinDir > 0 ? rs.heightLow : rs.height) : rs.height;
-
-      // Sculpted multi-segment curved kicker ramp (smooth concave curve -> steeper higher launch lip!)
-      const segs = 6;
-      const deckPos = [];
-      const deckIdx = [];
-      for (let k = 0; k <= segs; k++) {
-        const f = k / segs;
-        const fCurve = Math.pow(f, 1.32); // Smooth curved kicker!
-        const z = -hl + f * rs.length;
-        const yL = 0.04 + fCurve * hL;
-        const yR = 0.04 + fCurve * hR;
-        deckPos.push(-hw, yL, z, hw, yR, z);
-        if (k < segs) {
-          const b = k * 2;
-          deckIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-        }
-      }
-      const deckGeo = ink.geom(deckPos, deckIdx);
-      ink.paint(deckGeo, isBarrel ? '46b5a6/1f6973' : 'c99252/8a5a26', rg, 1.0, isBarrel ? ink.kind.wax : ink.kind.wood);
-
-      // Solid timber side walls & rear back wall underneath the curved ramp
-      const sidePos = [
-        // Rear launch wall
-        -hw, 0, hl,  hw, 0, hl,  hw, hR, hl,
-        -hw, 0, hl,  hw, hR, hl, -hw, hL, hl,
-        // Left side wall
-        -hw, 0, -hl, -hw, hL, hl, -hw, 0, hl,
-        // Right side wall
-         hw, 0, -hl,  hw, 0, hl,  hw, hR, hl,
-      ];
-      const sGeo = new T.BufferGeometry();
-      sGeo.setAttribute('position', new T.Float32BufferAttribute(sidePos, 3));
-      sGeo.computeVertexNormals();
-      ink.paint(sGeo, 'b88246/784b24', rg, 0.92, ink.kind.wood);
-
-      // Sturdy corner timber pillars under the high launch lip
-      ink.box(rg, '8f5830/573118', -hw + 0.5, hL * 0.5, hl - 0.5, 0.52, hL, 0.52, 0.85, ink.kind.wood);
-      ink.box(rg, '8f5830/573118', hw - 0.5, hR * 0.5, hl - 0.5, 0.52, hR, 0.52, 0.85, ink.kind.wood);
-
-      // Bold launch chevrons / swirling gold & crimson spin-bars across the curved deck!
-      for (let c = 0; c < 4; c++) {
-        const f = 0.2 + c * 0.22;
-        const fC = Math.pow(f, 1.32);
-        const cz = -hl + f * rs.length;
-        const yMid = 0.14 + fC * (hL + hR) * 0.5;
-        const slopeMid = Math.atan2(1.32 * Math.pow(f, 0.32) * (hL + hR) * 0.5, rs.length);
-        const bankAng = Math.atan2(fC * (hR - hL), rs.width);
-        const col = isBarrel ? (c % 2 === 0 ? 'fae055/d9941e' : 'faf3e1/cfc2a8') : (c === 3 ? 'df533c/9c222e' : 'fae055/d9941e');
-        const stripe = ink.box(rg, col, 0, yMid, cz, rs.width - 1.1, 0.08, 1.15, 0.72, ink.kind.enamel);
-        stripe.rotation.set(-slopeMid, 0, bankAng, 'YXZ');
-      }
-
-      // Painted chalk "LANDING ZONE" chevrons past the launch lip
-      const landZ = hl + 26;
-      ink.box(rg, 'f6eedb/cfc2a8', 0, 0.07, landZ, rs.width + 0.8, 0.04, 0.6, 0.55, ink.kind.porcelain);
-      ink.box(rg, isBarrel ? '4ee0cc/228287' : 'f5c847/ba7d1d', 0, 0.07, landZ + 1.5, rs.width + 0.8, 0.04, 0.6, 0.55, ink.kind.enamel);
-
-      ramps.push({
-        pos: basePos,
-        tangent: s.tangent.clone(),
-        right: s.right.clone(),
-        baseY: basePos.y,
-        width: rs.width,
-        length: rs.length,
-        height: rs.height,
-        hL,
-        hR,
-        type: rs.type,
-        spinDir: rs.spinDir,
-        u: rs.u,
-        lat: rs.lat,
-      });
-    }
-    ink.join(rampGroup, true);
-  }
 
   // ---- 4. Arched Stone Bridge Parapets & Underside over the Canal ----
   {
@@ -961,6 +861,7 @@ export function buildTrack(ink) {
   return {
     id: 'bellview',
     name: 'Bellview Town',
+    hasSnow: false,
     samples,
     totalLen,
     roadHalfWidth: ROAD_HALF_WIDTH,

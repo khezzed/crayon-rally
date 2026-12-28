@@ -120,7 +120,8 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   groundHaloGeo.rotateX(-pi / 2);
 
   for (const zone of rowZones) {
-    const idx = Math.floor(zone.u * track.samples.length) % track.samples.length;
+    let idx = Math.floor(zone.u * track.samples.length) % track.samples.length;
+    while (track.samples[idx]?.isGap) idx = (idx + 3) % track.samples.length;
     const s = track.samples[idx];
     for (let j = 0; j < zone.lats.length; j++) {
       const lat = zone.lats[j];

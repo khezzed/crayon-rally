@@ -63,9 +63,10 @@
     }
 
     .sketch-card {
-      width: min(440px, 47vw);
+      width: min(448px, 49vw);
       max-height: 96vh;
       overflow-y: auto;
+      overflow-x: hidden;
       background: rgba(246, 238, 219, 0.94);
       border: 3px solid #423134;
       border-radius: 16px 22px 18px 20px / 20px 16px 22px 18px;
@@ -225,30 +226,30 @@
     .rec-pill.medal-silver { background: #e1e8f0; }
     .rec-pill.medal-bronze { background: #f2d0b6; }
 
-    #weather-row .swatch-btn {
+    #weather-row .swatch-btn, #map-row .swatch-btn {
       font-size: 10px;
-      padding: 3px 6px;
+      padding: 3px 5px;
       gap: 4px;
     }
-    #weather-row .swatch-btn .dot {
+    #weather-row .swatch-btn .dot, #map-row .swatch-btn .dot {
       width: 9px;
       height: 9px;
     }
 
     .btn-row {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       justify-content: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       flex-wrap: nowrap;
     }
     .primary-btn, .secondary-btn {
       font-family: var(--font-display);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       border: 2.5px solid #423134;
       border-radius: 11px;
-      padding: 7px 11px;
+      padding: 6.5px 9.5px;
       cursor: pointer;
       white-space: nowrap;
       box-shadow: 3px 3px 0 #423134;
@@ -959,7 +960,7 @@
       <div id="records-strip"></div>
 
       <div class="section-label">Circuit Map</div>
-      <div id="map-row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:5px;"></div>
+      <div id="map-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:5px;"></div>
 
       <div class="section-label">Atmosphere &amp; Weather</div>
       <div id="weather-row" style="display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;margin-bottom:6px;"></div>
@@ -1343,6 +1344,6 @@
 
   <div id="error-box" class="hidden"></div>
 
-  <script type="module" src="./src/main.js?v=12"></script>
+  <script type="module" src="./src/main.js?v=14"></script>
 </body>
 </html>

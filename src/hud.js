@@ -197,6 +197,51 @@ export function createHud(canvas, initialTrack) {
     ctx.restore();
   }
 
+  // Exclusive Gentle Falling Snowflakes Overlay (renders ONLY on Frostpine Holiday Snow Map!)
+  function drawSnowOverlay(t, blizzard = false) {
+    ctx.save();
+    const count = blizzard ? 165 : 105;
+    for (let i = 0; i < count; i++) {
+      const seed = i * 53.71;
+      const near = i % 4 === 0;
+      const fallSpeed = (near ? 0.24 : 0.14) * (blizzard ? 1.55 : 1.0) + (i % 5) * 0.025;
+      const prog = (t * fallSpeed + (seed % 1)) % 1;
+      const sway = Math.sin(t * (1.2 + (i % 4) * 0.35) + seed) * (near ? 28 : 16);
+      const windDrift = blizzard ? -prog * 145 : -prog * 42;
+      const x = ((Math.sin(seed * 2.13) * 0.5 + 0.5) * (W + 180) + sway + windDrift + W) % (W + 180) - 60;
+      const y = prog * (H + 60) - 30;
+      const r = near ? 3.2 + (i % 3) * 0.9 : 1.7 + (i % 3) * 0.6;
+
+      ctx.globalAlpha = near ? 0.88 : 0.68;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(72, 96, 130, 0.35)';
+      ctx.lineWidth = 1.0;
+
+      if (near && i % 8 === 0) {
+        // Delicate 6-spoke hand-drawn crayon snowflake crystal!
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(t * 0.7 + seed);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 1.6;
+        for (let a = 0; a < 3; a++) {
+          const ang = (a / 3) * pi;
+          ctx.beginPath();
+          ctx.moveTo(-Math.cos(ang) * (r + 1.5), -Math.sin(ang) * (r + 1.5));
+          ctx.lineTo(Math.cos(ang) * (r + 1.5), Math.sin(ang) * (r + 1.5));
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, tau);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawMinimap(cars, player, traffic = []) {
     const size = Math.min(174, Math.max(126, W * 0.14));
     const pad = 16;
@@ -910,7 +955,9 @@ export function createHud(canvas, initialTrack) {
     totalLaps = TOTAL_LAPS,
   }) {
     ctx.clearRect(0, 0, W, H);
-    if (weather && weather.rainIntensity > 0) {
+    if (track && track.hasSnow) {
+      drawSnowOverlay(t, Boolean(weather && weather.rainIntensity > 0.2));
+    } else if (weather && weather.rainIntensity > 0) {
       drawRainOverlay(weather.rainIntensity, t);
     }
     if (mode === 'title') return;

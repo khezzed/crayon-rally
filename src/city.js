@@ -1178,16 +1178,40 @@ export function buildCity(ink, track) {
       }
     }
 
+    // Grounded Festive Bunting Strings: every string ties directly into solid left & right sidewalk poles!
     for (const bi of [16, 38, 265, 298, 330]) {
       const s = samplesAt(track, bi);
       const bg = ink.group(cityRoot);
       bg.position.copy(s.pos);
       bg.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
-      const wireY = 10.8;
-      ink.box(bg, '423134/2a1f22', 0, wireY, 0, ROAD_HALF_WIDTH * 2 + 8, 0.12, 0.12, 0.65, ink.kind.ink);
-      for (let k = -12; k <= 12; k++) {
-        const sag = (1 - (k / 12) * (k / 12)) * -1.45;
-        const fg = ink.group(bg, k * 1.45, wireY + sag, 0);
+      const wireY = 10.6;
+      const poleX = ROAD_HALF_WIDTH + CURB_WIDTH + 2.1;
+
+      // Grounded left & right steel-and-stone bunting poles anchored into the sidewalk!
+      for (const side of [-1, 1]) {
+        ink.box(bg, 'cfc4ae/968b76', side * poleX, 0.45, 0, 0.95, 1.1, 0.95, 0.88, ink.kind.stone);
+        ink.cyl(bg, '4a3a42/2b2126', side * poleX, wireY * 0.5 + 0.3, 0, 0.16, 0.24, wireY + 0.6, 8, 0.85, ink.kind.ink);
+        ink.oval(bg, 'ebb543/b8741e', side * poleX, wireY + 0.72, 0, 0.28, 0.32, 0.28, 0.75, null, ink.kind.enamel, 7);
+      }
+
+      // Segmented catenary cable visibly anchored from left pole top -> sagging gracefully -> right pole top!
+      const segs = 12;
+      for (let j = 0; j < segs; j++) {
+        const f0 = j / segs, f1 = (j + 1) / segs;
+        const x0 = -poleX + f0 * (poleX * 2);
+        const x1 = -poleX + f1 * (poleX * 2);
+        const y0 = wireY - (1 - Math.pow(f0 * 2 - 1, 2)) * 1.35;
+        const y1 = wireY - (1 - Math.pow(f1 * 2 - 1, 2)) * 1.35;
+        const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
+        const seg = ink.box(bg, '423134/2a1f22', (x0 + x1) * 0.5, (y0 + y1) * 0.5, 0, len, 0.11, 0.11, 0.65, ink.kind.ink);
+        seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      }
+
+      for (let k = -11; k <= 11; k++) {
+        const tNorm = k / 12;
+        const fx = tNorm * (poleX - 0.6);
+        const sag = -(1 - tNorm * tNorm) * 1.35;
+        const fg = ink.group(bg, fx, wireY + sag, 0);
         ink.paint(triGeo.clone(), flagCols[(k + 24) % flagCols.length], fg, 0.72, ink.kind.petal);
         buntingFlags.push({ node: fg, phase: bi * 0.1 + k * 0.45 });
       }

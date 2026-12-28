@@ -13,8 +13,16 @@ export const MAPS = [
     name: 'Redrock Canyon',
     shortName: 'Redrock Canyon',
     badge: 'Redrock Canyon · Desert Mesa Highway',
-    tagline: 'Towering sandstone arches, turquoise oasis lagoon & Route-66 canyon mesas',
+    tagline: 'Towering sandstone arches, cliff valley jump & turquoise oasis',
     swatch: '#df6b3c',
+  },
+  {
+    id: 'frostpine',
+    name: 'Frostpine Village',
+    shortName: 'Frostpine Snow',
+    badge: 'Frostpine Village · Holiday Snow Circuit',
+    tagline: 'Exclusive falling snow, gingerbread chalets, Christmas trees & frozen lake',
+    swatch: '#e03a3e',
   },
 ];
 

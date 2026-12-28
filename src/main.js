@@ -8,6 +8,7 @@ import { createInkEngine } from './ink.js';
 import { buildTrack } from './track.js';
 import { buildCity } from './city.js';
 import { buildCanyonTrack, buildCanyonScenery } from './canyon.js';
+import { buildHolidayTrack, buildHolidayScenery } from './holiday.js';
 import { getMapById } from './maps.js';
 import { buildCar, CAR_PRESETS, TRAFFIC_PRESETS } from './car.js';
 import {
@@ -131,7 +132,7 @@ async function boot() {
   let weapons = createWeaponSystem(ink, track, audio, dust.spawnBurst, vfx, triggerFlash, handleCombatEvent);
 
   function loadMap(mapId, force = false) {
-    const targetId = mapId === 'canyon' ? 'canyon' : 'bellview';
+    const targetId = (mapId === 'canyon' || mapId === 'frostpine') ? mapId : 'bellview';
     if (!force && selectedMapId === targetId) return;
     selectedMapId = targetId;
 
@@ -142,6 +143,9 @@ async function boot() {
     if (targetId === 'canyon') {
       track = buildCanyonTrack(ink);
       city = buildCanyonScenery(ink, track);
+    } else if (targetId === 'frostpine') {
+      track = buildHolidayTrack(ink);
+      city = buildHolidayScenery(ink, track);
     } else {
       track = buildTrack(ink);
       city = buildCity(ink, track);
@@ -1103,7 +1107,11 @@ async function boot() {
         }
         if (player.justLaunched) {
           audio.playRampLaunch();
-          if (player.justBarrelLaunched) {
+          if (player.justCliffLaunched) {
+            vfx.spawnShockwave({ pos: player.pos.clone(), col: 'ffe855/e08b26', startR: 1.8, endR: 7.2, duration: 0.45, glow: 0.85 });
+            hud.spawnComicStamp(player.pos, 'CLIFF JUMP!', '#f5c847');
+            showBanner('CANYON CLIFF JUMP!', '#ebb543', 1.15);
+          } else if (player.justBarrelLaunched) {
             vfx.spawnShockwave({ pos: player.pos.clone(), col: '4ee0cc/228287', startR: 1.6, endR: 6.4, duration: 0.44, glow: 0.85 });
             hud.spawnComicStamp(player.pos, 'BARREL ROLL!', '#4db3a3');
             showBanner('360° BARREL ROLL!', '#4db3a3', 1.15);
@@ -1112,10 +1120,21 @@ async function boot() {
             hud.spawnComicStamp(player.pos, 'BIG AIR!', '#ebb543');
           }
         }
+        if (player.fellInGap) {
+          audio.playBump(1.0);
+          dust.spawnBurst(player.pos, 10, false);
+          hud.spawnComicStamp(player.pos, 'TOO SLOW!', '#df533c');
+          showBanner('FELL IN VALLEY! BUILD SPEED!', '#df533c', 1.35);
+        }
         if (player.justLanded) {
           audio.playLanding();
-          dust.spawnBurst(player.pos, 9, player.justBarrelLanded);
-          if (player.justBarrelLanded) {
+          dust.spawnBurst(player.pos, 9, player.justBarrelLanded || player.justCliffLanded);
+          if (player.justCliffLanded) {
+            audio.playBoost();
+            vfx.spawnShockwave({ pos: player.pos.clone().add(v(0, 0.3, 0)), col: '4ee0cc/228287', startR: 1.5, endR: 6.8, duration: 0.42, glow: 0.85 });
+            hud.spawnComicStamp(player.pos, 'VALLEY CLEARED!', '#4db3a3');
+            if (freeDrive) addDestructionPoints(500, player.pos, 'VALLEY CLEARED!', '#4db3a3');
+          } else if (player.justBarrelLanded) {
             audio.playBoost();
             vfx.spawnShockwave({ pos: player.pos.clone().add(v(0, 0.3, 0)), col: 'ffe855/e08b26', startR: 1.4, endR: 6.5, duration: 0.42, glow: 0.85 });
             if (freeDrive) addDestructionPoints(400, player.pos, 'STUNT BOOST!', '#ebb543');
@@ -1231,6 +1250,20 @@ async function boot() {
     startRace: () => startSession(false),
     startFreeDrive: () => startSession(true),
     setMap: mapId => loadMap(mapId),
+    teleportToCliff: () => {
+      if (player && typeof track.cliffApproachIdx === 'number') {
+        const idx = Math.min(track.samples.length - 1, track.cliffApproachIdx + 8);
+        const s = track.samples[idx];
+        player.pos.copy(s.pos);
+        player.yaw = Math.atan2(s.tangent.x, s.tangent.z);
+        player.vf = 54;
+        player.vl = 0;
+        player.airY = 0;
+        player.airVy = 0;
+        player.trackIdx = idx;
+        cameraRig.snapToPlayer(player, settings.baseFov);
+      }
+    },
     setWeather: idx => applyWeather(idx),
     setCar: idx => { selectedCarIdx = idx; ui.updateCarStatsUI(idx); rebuildGrid(); },
     setInputMode: (m, id) => ui.setInputMode(m, id),
@@ -1268,11 +1301,16 @@ async function boot() {
   };
 
   // Auto-join if someone opens a shared ?room=CODE invite link!
-  const inviteCode = sanitizeRoomCode(new URLSearchParams(window.location.search).get('room'));
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteCode = sanitizeRoomCode(urlParams.get('room'));
   if (inviteCode.length >= 4) {
     document.getElementById('title-overlay')?.classList.add('hidden');
     mpUi.openHub('join', inviteCode);
     mpUi.doJoinByCode(inviteCode);
+  } else if (urlParams.get('preview') === 'cliff') {
+    loadMap('canyon');
+    startSession(true);
+    window.__crayonRally.teleportToCliff();
   }
 
   requestAnimationFrame(frame);

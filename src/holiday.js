@@ -1,0 +1,1019 @@
+// Frostpine Village — Christmas & Holidays Snow Circuit (~1,640m)
+// EXCLUSIVE SNOW MAP for Crayon Rally (live falling snowflakes, powdery snowdrifts, candy-cane curbs,
+// snow-capped gingerbread chalets with Christmas lights, giant ornamented Christmas trees, snowmen,
+// frozen skating lake with wooden holiday bridge, grounded garland string poles & 55+ smashable gift boxes!)
+import { T, pi, tau, sin, cos, v, lerp, sm, clamp, makeRng } from './math.js';
+import { ROAD_HALF_WIDTH, CURB_WIDTH, SIDEWALK_OUTER, BARRIER_LIMIT, CORRIDOR_LIMIT } from './track.js';
+
+const ICE_LAKE_Y = 0.50;
+
+// Sweeping winter alpine village loop with festive town square, snowflake hairpins & frozen lake crossing!
+const HOLIDAY_CONTROL_POINTS = [
+  [-196, 3.0, 92],    // 0: Tinsel Boulevard Start/Finish (heading -Z north!)
+  [-196, 3.4, -70],   // 1: Gingerbread Row Straight
+  [-172, 6.4, -172],  // 2: Snowdrift Bend uphill right
+  [-82, 10.2, -218],  // 3: Evergreen Crest
+  [36, 11.2, -214],   // 4: Starlight Plaza Ridge
+  [142, 8.8, -176],   // 5: Reindeer Run downhill sweeper
+  [212, 5.4, -92],    // 6: Toyshop Avenue
+  [208, 3.8, 12],     // 7: Candy-Cane S-Bend North
+  [124, 3.4, 54],     // 8: Holly Square sharp inner apex
+  [202, 3.0, 134],    // 9: Frostlake Approach
+  [162, 2.8, 212],    // 10: Winter Skating Rink Hairpin
+  [76, 3.2, 228],     // 11: Frozen Lake Promenade
+  [-8, 6.8, 204],     // 12: Covered Holiday Timber Bridge over the Frozen Lake!
+  [-104, 4.2, 224],   // 13: Snowman Lane
+  [-188, 3.4, 186],   // 14: Final Yuletide Sweeper
+];
+
+export function isInFrozenLake(x, z, margin = 0) {
+  const inLake =
+    x >= -30 - margin &&
+    x <= 116 + margin &&
+    z >= 108 - margin &&
+    z <= 164 + margin;
+  const inChannel =
+    x >= -26 - margin &&
+    x <= 10 + margin &&
+    z >= 146 - margin &&
+    z <= 274 + margin;
+  return inLake || inChannel;
+}
+
+function lakeSignedDist(x, z) {
+  const dx1 = Math.max(-30 - x, 0, x - 116);
+  const dz1 = Math.max(108 - z, 0, z - 164);
+  const d1 = Math.hypot(dx1, dz1);
+  const dx2 = Math.max(-26 - x, 0, x - 10);
+  const dz2 = Math.max(146 - z, 0, z - 274);
+  return Math.min(Math.hypot(dx2, dz2), d1);
+}
+
+function winterPeakHeight(a, seed = 0) {
+  const r1 = 1.0 - Math.abs(sin(a * 3.0 + 0.55 + seed));
+  const r2 = 1.0 - Math.abs(sin(a * 6.0 - 0.95 + seed * 1.6));
+  const r3 = 1.0 - Math.abs(sin(a * 11.0 + 1.9 - seed * 0.8));
+  return clamp(Math.pow(r1, 1.5) * 0.52 + Math.pow(r2, 1.7) * 0.30 + Math.pow(r3, 1.9) * 0.18, 0.10, 1.0);
+}
+
+// 360° Snow-Blanketed Winter Evergreen Mountains & Sugar-Frosted Alpine Peaks!
+function buildWinterPanorama(ink, worldGroup) {
+  const mtnGroup = ink.group(worldGroup);
+
+  // Layer A: Near Frosted Pine Foothills (deep pine-spruce & crisp snow slopes)
+  {
+    const segs = 160;
+    const xyz = [], uv = [], ix = [];
+    const id = ink.allocId();
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const a = f * tau;
+      const ca = cos(a), sa = sin(a);
+      const h = winterPeakHeight(a, 1.2);
+      const peakH = 20 + h * 42;
+      const rFoot = 315 + 12 * sin(a * 11.0);
+      const rPeak = 355 + 10 * cos(a * 7.0);
+      const rBack = 400;
+
+      xyz.push(ca * rFoot, -3.0, sa * rFoot);
+      xyz.push(ca * (rFoot + 16), peakH * 0.55, sa * (rFoot + 16));
+      xyz.push(ca * rPeak, peakH, sa * rPeak);
+      xyz.push(ca * rBack, peakH * 0.5, sa * rBack);
+      uv.push(f * 36, 0, f * 36, 0.5, f * 36, 1, f * 36, 1.4);
+      if (i < segs) {
+        const b = i * 4;
+        for (let r = 0; r < 3; r++) {
+          ix.push(b + r, b + r + 1, b + r + 4);
+          ix.push(b + r + 1, b + r + 5, b + r + 4);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    ink.paint(g, '89b0a6/476c6e', mtnGroup, 0.65, ink.kind.rock, id);
+  }
+
+  // Layer B: Tall Snow-Blanketed Christmas Alps (glistening ice-white peaks with periwinkle-blue shadow facets!)
+  {
+    const segs = 180;
+    const xyz = [], uv = [], ix = [];
+    const id = ink.allocId();
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const a = f * tau;
+      const ca = cos(a), sa = sin(a);
+      const h = winterPeakHeight(a, 3.1);
+      const peakH = 54 + h * 90;
+      const rBase = 398, rPeak = 456, rBack = 510;
+      xyz.push(ca * rBase, 2.0, sa * rBase);
+      xyz.push(ca * 426, peakH * 0.58, sa * 426);
+      xyz.push(ca * rPeak, peakH, sa * rPeak);
+      xyz.push(ca * rBack, peakH * 0.45, sa * rBack);
+      uv.push(f * 44, 0, f * 44, 0.55, f * 44, 1, f * 44, 1.4);
+      if (i < segs) {
+        const b = i * 4;
+        for (let r = 0; r < 3; r++) {
+          ix.push(b + r, b + r + 1, b + r + 4);
+          ix.push(b + r + 1, b + r + 5, b + r + 4);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    ink.paint(g, 'eef5fc/8ca6c9', mtnGroup, 0.55, ink.kind.porcelain, id);
+  }
+
+  ink.join(mtnGroup, true);
+}
+
+export function buildHolidayTrack(ink) {
+  const ctrl = HOLIDAY_CONTROL_POINTS.map(([x, y, z]) => v(x, y, z));
+  const curve = new T.CatmullRomCurve3(ctrl, true, 'centripetal', 0.48);
+
+  const N = 500;
+  const samples = [];
+  for (let i = 0; i < N; i++) {
+    const u = i / N;
+    const pos = curve.getPointAt(u);
+    const tangent = curve.getTangentAt(u).normalize();
+    const right = v().crossVectors(v(0, 1, 0), tangent).normalize();
+    const up = v().crossVectors(right, tangent).normalize();
+    samples.push({ u, pos, tangent, right, up, s: 0, curvature: 0, bank: 0, isBridge: false, isGap: false });
+  }
+
+  let totalLen = 0;
+  for (let i = 0; i < N; i++) {
+    const prev = samples[(i - 1 + N) % N];
+    const curr = samples[i];
+    const next = samples[(i + 1) % N];
+    if (i > 0) totalLen += prev.pos.distanceTo(curr.pos);
+    const dT = v().subVectors(next.tangent, prev.tangent);
+    curr.curvature = dT.dot(curr.right) / Math.max(0.01, prev.pos.distanceTo(next.pos));
+    curr.isBridge = curr.pos.x > -36 && curr.pos.x < 22 && curr.pos.z > 175 && curr.pos.z < 232;
+  }
+  totalLen += samples[N - 1].pos.distanceTo(samples[0].pos);
+
+  for (let pass = 0; pass < 5; pass++) {
+    const tmp = samples.map((s, i) => (samples[(i - 1 + N) % N].curvature + 2 * s.curvature + samples[(i + 1) % N].curvature) * 0.25);
+    for (let i = 0; i < N; i++) samples[i].curvature = tmp[i];
+  }
+
+  let acc = 0;
+  for (let i = 0; i < N; i++) {
+    if (i > 0) acc += samples[i - 1].pos.distanceTo(samples[i].pos);
+    samples[i].s = acc;
+    const bank = samples[i].isBridge ? 0 : clamp(samples[i].curvature * 3.8, -0.095, 0.095);
+    samples[i].bank = bank;
+    const cb = cos(bank), sb = sin(bank);
+    const r0 = samples[i].right.clone(), u0 = samples[i].up.clone();
+    samples[i].right.copy(r0).multiplyScalar(cb).addScaledVector(u0, -sb).normalize();
+    samples[i].up.copy(u0).multiplyScalar(cb).addScaledVector(r0, sb).normalize();
+  }
+
+  function sampleClosest(pos, hintIdx = -1) {
+    let bestI = 0, bestD2 = Infinity;
+    if (hintIdx >= 0) {
+      const win = 36;
+      for (let off = -win; off <= win; off++) {
+        const idx = (hintIdx + off + N) % N;
+        const p = samples[idx].pos;
+        const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestI = idx; }
+      }
+      if (bestD2 > 3600) hintIdx = -1;
+    }
+    if (hintIdx < 0) {
+      for (let i = 0; i < N; i++) {
+        const p = samples[i].pos;
+        const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+      }
+    }
+
+    const s0 = samples[bestI], sNext = samples[(bestI + 1) % N], sPrev = samples[(bestI - 1 + N) % N];
+    const rel = v().subVectors(pos, s0.pos);
+    let seg = v().subVectors(sNext.pos, s0.pos);
+    let frac = rel.dot(seg) / Math.max(1e-5, seg.lengthSq());
+    let a = s0, b = sNext;
+    if (frac < 0) {
+      seg = v().subVectors(s0.pos, sPrev.pos);
+      frac = 1 + rel.dot(seg) / Math.max(1e-5, seg.lengthSq());
+      a = sPrev; b = s0;
+    }
+    frac = clamp(frac, 0, 1);
+
+    const center = v().lerpVectors(a.pos, b.pos, frac);
+    const tangent = v().lerpVectors(a.tangent, b.tangent, frac).normalize();
+    const right = v().lerpVectors(a.right, b.right, frac).normalize();
+    const up = v().lerpVectors(a.up, b.up, frac).normalize();
+    const lateral = v().subVectors(pos, center).dot(right);
+    const roadY = center.y + lateral * right.y;
+    const u = ((a.u + (1 / N) * frac) % 1 + 1) % 1;
+
+    return {
+      index: bestI, u, center, tangent, right, up, lateral, absLateral: Math.abs(lateral),
+      roadY, curvature: lerp(a.curvature, b.curvature, frac), isBridge: a.isBridge || b.isBridge, isGap: false,
+    };
+  }
+
+  function townElevation(x, z) {
+    const north = clamp((-z + 60) / 290, 0, 1);
+    return 2.6 + Math.pow(north, 1.25) * 7.8 + 0.55 * sin(x * 0.016) * cos(z * 0.016);
+  }
+
+  function groundHeightAt(x, z) {
+    const cDist = lakeSignedDist(x, z);
+    const q = sampleClosest(v(x, 0, z));
+    let baseY = townElevation(x, z);
+    if (!q.isBridge && q.absLateral < 34) {
+      baseY = lerp(q.roadY - 0.14, baseY, sm(14, 34, q.absLateral));
+    }
+    if (cDist < 12) baseY = lerp(baseY, -1.1, 1 - sm(0, 12, cDist));
+    const r = Math.hypot(x, z);
+    if (r > 268) {
+      const a = Math.atan2(z, x);
+      baseY += sm(268, 340, r) * (14 + 26 * winterPeakHeight(a, 1.2));
+    }
+    return baseY;
+  }
+
+  function getDistrictName(u) {
+    if (u < 0.14 || u >= 0.92) return 'Tinsel Boulevard';
+    if (u < 0.34) return 'Gingerbread Crest';
+    if (u < 0.54) return 'Starlight Pine Woods';
+    if (u < 0.72) return 'Toyshop Square';
+    if (u < 0.84) return 'Frostlake Bridge';
+    return 'Snowman Lane';
+  }
+
+  const worldGroup = ink.group(ink.scene);
+
+  // ---- 1. Exclusive Multi-Biome Snowy Winter Terrain (Powder Snowdrifts, Icy Blue Glaze, Frosted Pines!) ----
+  {
+    const size = 760, segs = 120;
+    const g = new T.PlaneGeometry(size, size, segs, segs);
+    g.rotateX(-pi / 2);
+    const pos = g.attributes.position;
+    const vCount = pos.count;
+    const tintArr = new Float32Array(vCount * 3);
+    const toneArr = new Float32Array(vCount * 3);
+
+    const colSnow  = new T.Color('#f4f7fc'), tonSnow  = new T.Color('#b6cae3'); // Crisp white powder snow
+    const colIce   = new T.Color('#dcebf7'), tonIce   = new T.Color('#8eb0d1'); // Shimmering glacial snowdrift
+    const colPine  = new T.Color('#89b098'), tonPine  = new T.Color('#476e5e'); // Frosted evergreen winter moss
+    const colPlaza = new T.Color('#e6ebf0'), tonPlaza = new T.Color('#a3b0bf'); // Salted winter cobblestone plazas
+    const tmpC = new T.Color(), tmpT = new T.Color();
+
+    for (let i = 0; i < vCount; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, groundHeightAt(x, z));
+
+      const q = sampleClosest(v(x, 0, z));
+      const n1 = sin(x * 0.018 + 0.4) * cos(z * 0.016 - 0.7) + 0.45 * sin((x + z) * 0.028);
+      const n2 = cos(x * 0.022 - 1.1) * sin(z * 0.020 + 0.8);
+      const r = Math.hypot(x, z);
+
+      tmpC.copy(colSnow);
+      tmpT.copy(tonSnow);
+
+      // Soft glacial periwinkle snowdrifts
+      const iceW = sm(-0.15, 0.55, n1);
+      tmpC.lerp(colIce, iceW * 0.75);
+      tmpT.lerp(tonIce, iceW * 0.75);
+
+      // Frosted evergreen pine floor patches in outer woods
+      const pineW = clamp(sm(0.28, 0.78, n2) * 0.55 + sm(225, 295, r) * 0.48, 0, 1);
+      tmpC.lerp(colPine, pineW * 0.65);
+      tmpT.lerp(tonPine, pineW * 0.65);
+
+      // Salted winter plaza aprons along Tinsel Boulevard & Toyshop Square
+      const plazaW = (1 - sm(18, 34, q.absLateral)) * sm(-0.1, 0.5, sin(x * 0.025 - z * 0.02));
+      tmpC.lerp(colPlaza, plazaW * 0.65);
+      tmpT.lerp(tonPlaza, plazaW * 0.65);
+
+      tintArr[i * 3] = tmpC.r; tintArr[i * 3 + 1] = tmpC.g; tintArr[i * 3 + 2] = tmpC.b;
+      toneArr[i * 3] = tmpT.r; toneArr[i * 3 + 1] = tmpT.g; toneArr[i * 3 + 2] = tmpT.b;
+    }
+    g.computeVertexNormals();
+    ink.paintBiome(g, tintArr, toneArr, worldGroup, 0.0, ink.kind.ground);
+  }
+
+  function makeStripGeo(innerLat, outerLat, yOffset, uScale = 0.075, skipBridge = false, onlyBridge = false) {
+    const xyz = [], uv = [], ix = [];
+    for (let i = 0; i <= N; i++) {
+      const s = samples[i % N];
+      const dist = i === N ? totalLen : s.s;
+      const pL = s.pos.clone().addScaledVector(s.right, innerLat).addScaledVector(s.up, yOffset);
+      const pR = s.pos.clone().addScaledVector(s.right, outerLat).addScaledVector(s.up, yOffset);
+      xyz.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+      uv.push(0, dist * uScale, Math.abs(outerLat - innerLat) * uScale, dist * uScale);
+      if (i < N) {
+        const isB = samples[i].isBridge || samples[(i + 1) % N].isBridge;
+        if ((skipBridge && isB) || (onlyBridge && !isB)) continue;
+        const base = i * 2;
+        ix.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ---- 2. 31m 4-Lane Frosted Winter Road, Snowy Sidewalks & Candy-Cane Red/White Curbs! ----
+  ink.paint(makeStripGeo(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, 0.04, 0.06), '7a8696/475363', worldGroup, 0.52, ink.kind.asphalt);
+
+  const sideId = ink.allocId();
+  ink.paint(makeStripGeo(-(SIDEWALK_OUTER + 1.0), -(ROAD_HALF_WIDTH + CURB_WIDTH), 0.16, 0.12, true, false), 'f2f6fc/b3c6de', worldGroup, 0.65, ink.kind.porcelain, sideId);
+  ink.paint(makeStripGeo(ROAD_HALF_WIDTH + CURB_WIDTH, SIDEWALK_OUTER + 1.0, 0.16, 0.12, true, false), 'f2f6fc/b3c6de', worldGroup, 0.65, ink.kind.porcelain, sideId);
+
+  // Candy-Cane Red & Snow-White Festive Curbs!
+  const curbGroup = ink.group(worldGroup);
+  for (const side of [-1, 1]) {
+    const inner = side < 0 ? -(ROAD_HALF_WIDTH + CURB_WIDTH) : ROAD_HALF_WIDTH;
+    const outer = side < 0 ? -ROAD_HALF_WIDTH : ROAD_HALF_WIDTH + CURB_WIDTH;
+    for (let i = 0; i < N; i += 2) {
+      const s0 = samples[i], s1 = samples[(i + 2) % N];
+      if (s0.isBridge && s1.isBridge) continue;
+      const isCandy = Math.abs(s0.curvature) > 0.0085 || i < 45;
+      const col = isCandy
+        ? (Math.floor(i / 2) % 2 === 0 ? 'e03a3e/961b26' : 'f8fbff/bfd0e3')
+        : 'e6eef7/a6bad1';
+      const xyz = [
+        ...s0.pos.clone().addScaledVector(s0.right, inner).addScaledVector(s0.up, 0.16).toArray(),
+        ...s0.pos.clone().addScaledVector(s0.right, outer).addScaledVector(s0.up, 0.16).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, inner).addScaledVector(s1.up, 0.16).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, outer).addScaledVector(s1.up, 0.16).toArray(),
+      ];
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      g.computeVertexNormals();
+      ink.paint(g, col, curbGroup, 0.55, ink.kind.porcelain);
+    }
+  }
+  ink.join(curbGroup, true);
+
+  // Golden Centerlines, Snow-White Lane Dashes & Festive Red/White Checkered Start Line
+  const markGroup = ink.group(worldGroup);
+  for (let i = 0; i < N; i += 4) {
+    const s0 = samples[i], s1 = samples[(i + 2) % N];
+    const g = new T.BufferGeometry();
+    const xyz = [
+      ...s0.pos.clone().addScaledVector(s0.right, -0.24).addScaledVector(s0.up, 0.075).toArray(),
+      ...s0.pos.clone().addScaledVector(s0.right, 0.24).addScaledVector(s0.up, 0.075).toArray(),
+      ...s1.pos.clone().addScaledVector(s1.right, -0.24).addScaledVector(s1.up, 0.075).toArray(),
+      ...s1.pos.clone().addScaledVector(s1.right, 0.24).addScaledVector(s1.up, 0.075).toArray(),
+    ];
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    g.setIndex([0, 1, 2, 1, 3, 2]);
+    g.computeVertexNormals();
+    ink.paint(g, 'fad455/c4871d', markGroup, 0.25, ink.kind.wax);
+  }
+  for (let i = 0; i < N; i += 6) {
+    const s0 = samples[i], s1 = samples[(i + 2) % N];
+    for (const laneX of [-7.75, 7.75]) {
+      const g = new T.BufferGeometry();
+      const xyz = [
+        ...s0.pos.clone().addScaledVector(s0.right, laneX - 0.16).addScaledVector(s0.up, 0.075).toArray(),
+        ...s0.pos.clone().addScaledVector(s0.right, laneX + 0.16).addScaledVector(s0.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, laneX - 0.16).addScaledVector(s1.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, laneX + 0.16).addScaledVector(s1.up, 0.075).toArray(),
+      ];
+      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      g.computeVertexNormals();
+      ink.paint(g, 'f6faff/c2d2e3', markGroup, 0.22, ink.kind.porcelain);
+    }
+  }
+  {
+    const sf = samples[0];
+    const yaw = Math.atan2(sf.tangent.x, sf.tangent.z);
+    const sfG = ink.group(markGroup, sf.pos.x, sf.pos.y + 0.09, sf.pos.z);
+    sfG.rotation.y = yaw;
+    const cols = 16;
+    const tileW = (ROAD_HALF_WIDTH * 2) / cols;
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < cols; c++) {
+        const isRed = (r + c) % 2 === 0;
+        const x = -ROAD_HALF_WIDTH + (c + 0.5) * tileW;
+        const z = (r - 0.5) * 1.65;
+        ink.box(sfG, isRed ? 'df3b3f/941b26' : 'f8fbff/c2d2e3', x, 0, z, tileW, 0.03, 1.65, 0.35, ink.kind.porcelain);
+      }
+    }
+  }
+  ink.join(markGroup, true);
+
+  // ---- 3. 5 Festive Mint & Gold Painted Boost Pads (Zero Ramps!) ----
+  const boostPads = [];
+  const ramps = [];
+  {
+    const padRoot = ink.group(worldGroup);
+    const padSpecs = [
+      { u: 0.155, lat: -6.0 },
+      { u: 0.345, lat: 5.5 },
+      { u: 0.535, lat: -5.5 },
+      { u: 0.725, lat: 5.0 },
+      { u: 0.905, lat: 0.0 },
+    ];
+    for (const ps of padSpecs) {
+      const idx = Math.floor(ps.u * N) % N;
+      const s = samples[idx];
+      const pos = s.pos.clone().addScaledVector(s.right, ps.lat);
+      pos.y = s.pos.y + ps.lat * s.right.y + 0.09;
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+      const pg = ink.group(padRoot, pos.x, pos.y, pos.z);
+      pg.rotation.y = yaw;
+      ink.box(pg, '47d4be/227d80', 0, 0, 0, 5.8, 0.05, 11.2, 0.72, ink.kind.enamel);
+      ink.box(pg, '2c2228/1a1418', 0, -0.01, 0, 6.2, 0.04, 11.6, 0.45, ink.kind.ink);
+      for (const cz of [-3.3, 0, 3.3]) {
+        const lBar = ink.box(pg, 'ffe855/e08b26', -1.05, 0.045, cz, 2.55, 0.04, 0.95, 0.65, ink.kind.enamel);
+        lBar.rotation.y = -0.58;
+        const rBar = ink.box(pg, 'ffe855/e08b26', 1.05, 0.045, cz, 2.55, 0.04, 0.95, 0.65, ink.kind.enamel);
+        rBar.rotation.y = 0.58;
+      }
+      boostPads.push({ pos: pos.clone(), tangent: s.tangent.clone(), right: s.right.clone(), halfW: 3.2, halfL: 6.0, lat: ps.lat });
+    }
+    ink.join(padRoot, true);
+  }
+
+  // ---- 4. Timber Holiday Bridge over the Frozen Ice Skating Lake! ----
+  {
+    const bridgeGroup = ink.group(worldGroup);
+    ink.paint(makeStripGeo(-(ROAD_HALF_WIDTH + 1.2), ROAD_HALF_WIDTH + 1.2, -0.58, 0.08, false, true), '9c6038/5e361c', bridgeGroup, 0.8, ink.kind.wood);
+    for (let i = 0; i < N; i++) {
+      const s = samples[i];
+      if (!s.isBridge) continue;
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+      for (const side of [-1, 1]) {
+        const rp = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 0.9));
+        const b = ink.box(bridgeGroup, 'df3b3f/941b26', rp.x, rp.y + 0.72, rp.z, 0.52, 1.45, 3.6, 0.85, ink.kind.wax);
+        b.rotation.y = yaw;
+        // Snow-cap strip along bridge parapet
+        const cap = ink.box(bridgeGroup, 'f6faff/bfd0e3', rp.x, rp.y + 1.52, rp.z, 0.62, 0.25, 3.6, 0.65, ink.kind.porcelain);
+        cap.rotation.y = yaw;
+      }
+      if (i % 5 === 0) {
+        for (const side of [-1, 1]) {
+          const pPos = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 0.95));
+          ink.box(bridgeGroup, '8c552e/543018', pPos.x, pPos.y * 0.5 - 0.5, pPos.z, 1.4, pPos.y + 2.2, 1.4, 0.85, ink.kind.wood);
+          ink.cyl(bridgeGroup, '4a3a3e/2a2024', pPos.x, pPos.y + 2.2, pPos.z, 0.14, 0.18, 2.2, 6, 0.8, ink.kind.ink);
+          ink.oval(bridgeGroup, 'ffe57a/d98d1e', pPos.x, pPos.y + 3.45, pPos.z, 0.48, 0.52, 0.48, 0.75, null, ink.kind.enamel, 7);
+        }
+      }
+    }
+    ink.join(bridgeGroup, true);
+  }
+
+  // ---- 5. Gleaming Frozen Ice Skating Lake & Decorated Ice Rink Gazebo! ----
+  {
+    const wLake = new T.PlaneGeometry(162, 74);
+    wLake.rotateX(-pi / 2);
+    ink.paint(wLake, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(42, ICE_LAKE_Y, 136);
+
+    const wChan = new T.PlaneGeometry(46, 138);
+    wChan.rotateX(-pi / 2);
+    ink.paint(wChan, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(-8, ICE_LAKE_Y - 0.02, 210);
+
+    // Snow-banked lakeside stone quay & giant Holiday Ice-Lake Centerpiece Tree!
+    const quay = ink.group(worldGroup);
+    ink.box(quay, 'eef5fc/b3c6de', 42, 1.25, 106, 146, 2.4, 2.8, 0.82, ink.kind.porcelain);
+    ink.box(quay, 'eef5fc/b3c6de', 64, 1.25, 165, 106, 2.4, 2.8, 0.82, ink.kind.porcelain);
+    // Glowing Holiday Tree on a snowy island right in the middle of the Frozen Skating Lake!
+    ink.oval(quay, 'f5f9ff/b8cce0', 54, ICE_LAKE_Y + 0.4, 136, 9.5, 1.8, 9.5, 0.75, null, ink.kind.porcelain, 10);
+    ink.cyl(quay, '7d4a26/4a2912', 54, ICE_LAKE_Y + 2.8, 136, 0.9, 1.2, 4.5, 8, 0.85, ink.kind.wood);
+    for (let t = 0; t < 4; t++) {
+      const r = 6.2 - t * 1.25;
+      const y = ICE_LAKE_Y + 4.8 + t * 3.1;
+      ink.cyl(quay, '2f7a4d/194730', 54, y, 136, 0.35, r, 4.0, 9, 0.88, ink.kind.leaf);
+      ink.cyl(quay, 'f4f8fd/b8cce0', 54, y + 0.9, 136, 0.25, r * 0.78, 1.4, 9, 0.65, ink.kind.porcelain);
+    }
+    ink.oval(quay, 'ffe855/e08b26', 54, ICE_LAKE_Y + 17.6, 136, 1.25, 1.45, 0.55, 0.8, null, ink.kind.enamel, 8);
+    ink.join(quay, true);
+  }
+
+  // ---- 6. 360° Snow-Blanketed Winter Alps + Festive Holiday Hot Air Balloons! ----
+  buildWinterPanorama(ink, worldGroup);
+
+  const balloons = [];
+  {
+    const makeBandLathe = (r0, y0, r1, y1, r2, y2, segs = 14) =>
+      new T.LatheGeometry([new T.Vector2(r0, y0), new T.Vector2(r1, y1), new T.Vector2(r2, y2)], segs);
+
+    const balloonSpecs = [
+      { x: -162, y: 68, z: -312, sc: 1.40, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: '348c52/1b5233', phase: 0.4 },
+      { x: -252, y: 84, z: -282, sc: 1.18, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'df3b3f/941b26', phase: 1.6 },
+      { x: -66,  y: 78, z: -324, sc: 1.26, c1: 'f5c847/ba7d1d', c2: 'df3b3f/941b26', c3: 'f8fbff/c2d2e3', phase: 2.8 },
+      { x: 108,  y: 88, z: -310, sc: 1.28, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 0.9 },
+      { x: 286,  y: 74, z: -158, sc: 1.32, c1: 'df3b3f/941b26', c2: 'f5c847/ba7d1d', c3: '348c52/1b5233', phase: 4.1 },
+      { x: 312,  y: 92, z: 54,   sc: 1.18, c1: '348c52/1b5233', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 5.2 },
+      { x: 178,  y: 76, z: 316,  sc: 1.34, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 2.2 },
+      { x: -64,  y: 86, z: 328,  sc: 1.24, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 3.5 },
+      { x: -294, y: 74, z: 118,  sc: 1.22, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'f8fbff/c2d2e3', phase: 4.8 },
+    ];
+
+    for (const bs of balloonSpecs) {
+      const bg = ink.group(worldGroup, bs.x, bs.y, bs.z);
+      bg.scale.setScalar(bs.sc);
+      ink.paint(makeBandLathe(0.01, 14.8, 4.4, 14.2, 7.6, 11.4, 14), bs.c1, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(7.6, 11.4, 8.6, 8.6, 7.8, 5.8, 14), bs.c2, bg, 0.85, ink.kind.porcelain);
+      ink.paint(makeBandLathe(7.8, 5.8, 6.2, 3.4, 4.2, 1.4, 14), bs.c3, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(4.2, 1.4, 2.9, 0.2, 2.1, -0.7, 14), bs.c1, bg, 0.82, ink.kind.wax);
+      for (let r = 0; r < 6; r++) {
+        const a = (r / 6) * tau;
+        const gore = ink.box(bg, r % 2 === 0 ? bs.c1 : bs.c3, cos(a) * 8.15, 8.5, sin(a) * 8.15, 0.45, 5.2, 1.5, 0.65, ink.kind.wax);
+        gore.rotation.y = -a;
+      }
+      const eqRing = ink.paint(new T.TorusGeometry(8.25, 0.24, 6, 18), bs.c1, bg, 0.72, ink.kind.wax);
+      eqRing.rotation.x = pi / 2;
+      eqRing.position.y = 8.6;
+      ink.oval(bg, 'ffe866/e88524', 0, -0.65, 0, 1.45, 1.8, 1.45, 0.6, null, ink.kind.enamel, 8);
+      for (const sx of [-1.15, 1.15]) {
+        for (const sz of [-1.15, 1.15]) {
+          ink.box(bg, '4a3a3e/2a2024', sx, -2.55, sz, 0.12, 3.8, 0.12, 0.5, ink.kind.ink);
+        }
+      }
+      ink.box(bg, 'c99252/875829', 0, -5.0, 0, 2.9, 2.1, 2.9, 0.9, ink.kind.wood);
+      ink.box(bg, '8f5830/573118', 0, -3.95, 0, 3.15, 0.34, 3.15, 0.85, ink.kind.wood);
+      ink.join(bg, true);
+      balloons.push({ node: bg, baseX: bs.x, baseY: bs.y, baseZ: bs.z, phase: bs.phase });
+    }
+  }
+
+  function animate(t) {
+    for (const bl of balloons) {
+      bl.node.position.y = bl.baseY + sin(t * 0.55 + bl.phase) * 3.8;
+      bl.node.position.x = bl.baseX + cos(t * 0.18 + bl.phase) * 5.2;
+      bl.node.rotation.y = t * 0.12 + bl.phase;
+      bl.node.rotation.z = sin(t * 0.72 + bl.phase) * 0.045;
+    }
+  }
+
+  const minimapPoints = [];
+  for (let i = 0; i < N; i += 5) minimapPoints.push({ x: samples[i].pos.x, z: samples[i].pos.z });
+
+  function setAtmosphere() {}
+  function dispose() { ink.scene.remove(worldGroup); }
+
+  return {
+    id: 'frostpine',
+    name: 'Frostpine Village',
+    hasSnow: true, // EXCLUSIVE SNOW FLAG!
+    samples,
+    totalLen,
+    roadHalfWidth: ROAD_HALF_WIDTH,
+    curbWidth: CURB_WIDTH,
+    sidewalkOuter: SIDEWALK_OUTER,
+    barrierLimit: BARRIER_LIMIT,
+    corridorLimit: CORRIDOR_LIMIT,
+    boostPads,
+    ramps,
+    sampleClosest,
+    groundHeightAt,
+    townElevation,
+    getDistrictName,
+    isInWater: isInFrozenLake,
+    animate,
+    setAtmosphere,
+    minimapPoints,
+    dispose,
+  };
+}
+
+// =========================================================================
+// FROSTPINE VILLAGE HOLIDAY ARCHITECTURE, CHRISTMAS TREES, SNOWMEN & GIFT PROPS
+// =========================================================================
+export function buildHolidayScenery(ink, track) {
+  const rng = makeRng(251225);
+  const holidayRoot = ink.group(ink.scene);
+
+  const GRID = 4;
+  const GRID_MIN = -340;
+  const GRID_SPAN = 680;
+  const chunks = [];
+  for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(holidayRoot));
+
+  function getChunk(x, z) {
+    const gx = clamp(Math.floor(((x - GRID_MIN) / GRID_SPAN) * GRID), 0, GRID - 1);
+    const gz = clamp(Math.floor(((z - GRID_MIN) / GRID_SPAN) * GRID), 0, GRID - 1);
+    return chunks[gz * GRID + gx];
+  }
+
+  const placed = [];
+  const colliders = [];
+  const flags = [];
+
+  function registerCollider(x, z, w, d, yaw) {
+    const halfW = w * 0.5, halfD = d * 0.5;
+    colliders.push({
+      x, z, halfW, halfD, cosY: cos(yaw), sinY: sin(yaw),
+      boundR: Math.hypot(halfW, halfD) + 2.5,
+    });
+  }
+
+  function overlaps(x, z, r) {
+    for (let i = 0; i < placed.length; i++) {
+      const p = placed[i];
+      if ((x - p.x) ** 2 + (z - p.z) ** 2 < (r + p.r) ** 2) return true;
+    }
+    return false;
+  }
+
+  function isFootprintClear(cx, cz, w, d, yaw, minRoadDist = SIDEWALK_OUTER + 0.5) {
+    const fx = sin(yaw), fz = cos(yaw), rx = cos(yaw), rz = -sin(yaw);
+    const hw = w * 0.5, hd = d * 0.5;
+    for (const [lx, lz] of [[0, 0], [-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
+      const px = cx + rx * lx + fx * lz, pz = cz + rz * lx + fz * lz;
+      if (isInFrozenLake(px, pz, 3.0)) return false;
+      if (track.sampleClosest(v(px, 0, pz)).absLateral < minRoadDist) return false;
+    }
+    return true;
+  }
+
+  // ---- 1. Candy-Cane & Pine Garland Christmas Start/Finish Archway ----
+  {
+    const sf = track.samples[0];
+    const yaw = Math.atan2(sf.tangent.x, sf.tangent.z);
+    const g = ink.group(holidayRoot, sf.pos.x, sf.pos.y, sf.pos.z);
+    g.rotation.y = yaw;
+    const span = ROAD_HALF_WIDTH + 3.0;
+    for (const side of [-1, 1]) {
+      // Candy-cane red & white striped start towers!
+      for (let s = 0; s < 6; s++) {
+        ink.cyl(g, s % 2 === 0 ? 'e03a3e/961b26' : 'f8fbff/c2d2e3', side * span, 1.1 + s * 2.0, 0, 1.05, 1.05, 2.05, 10, 0.9, ink.kind.porcelain);
+      }
+      ink.oval(g, 'ffe855/e08b26', side * span, 12.6, 0, 1.2, 1.2, 1.2, 0.8, null, ink.kind.enamel, 8);
+    }
+    // Lush pine garland overhead beam + glowing gold star & holiday lights!
+    ink.box(g, '2d7849/18472e', 0, 11.4, 0, span * 2 + 2.2, 2.5, 1.5, 0.95, ink.kind.leaf);
+    ink.box(g, 'f6faff/bfd0e3', 0, 12.7, 0, span * 2 + 2.4, 0.45, 1.65, 0.72, ink.kind.porcelain);
+    ink.oval(g, 'ffe855/e08b26', 0, 14.1, 0, 1.7, 1.7, 0.55, 0.85, null, ink.kind.enamel, 8);
+    const bulbCols = ['ff595e/a81c26', 'ffe855/d98d1e', '4ee0cc/227d80', 'f8fbff/bfd0e3'];
+    for (let k = -9; k <= 9; k++) {
+      ink.oval(g, bulbCols[Math.abs(k) % bulbCols.length], k * 1.9, 10.6, 0.85, 0.36, 0.42, 0.36, 0.7, null, ink.kind.enamel, 7);
+      ink.oval(g, bulbCols[Math.abs(k) % bulbCols.length], k * 1.9, 10.6, -0.85, 0.36, 0.42, 0.36, 0.7, null, ink.kind.enamel, 7);
+    }
+    ink.join(g, true);
+  }
+
+  // ---- Reusable Holiday Asset Builders ----
+  function addChristmasTree(parent, x, y, z, scale = 1.0, decorated = true) {
+    const tg = ink.group(parent, x, y, z);
+    tg.scale.setScalar(scale);
+    ink.cyl(tg, '7d4a26/4a2912', 0, 1.3, 0, 0.48, 0.62, 2.6, 7, 0.85, ink.kind.wood);
+    for (let tier = 0; tier < 4; tier++) {
+      const r = 3.6 - tier * 0.72;
+      const ty = 2.8 + tier * 2.15;
+      ink.cyl(tg, '2d7849/18472e', 0, ty, 0, 0.25, r, 2.85, 9, 0.9, ink.kind.leaf);
+      ink.cyl(tg, 'f5f9ff/b8cce0', 0, ty + 0.65, 0, 0.2, r * 0.76, 0.95, 9, 0.65, ink.kind.porcelain);
+      if (decorated) {
+        const orbCols = ['e03a3e/961b26', 'ffe855/d98d1e', '4ea8e0/245d99', 'f0789c/ad3b60'];
+        for (let b = 0; b < 5; b++) {
+          const a = (b / 5) * tau + tier * 0.7;
+          ink.oval(tg, orbCols[(b + tier) % orbCols.length], cos(a) * (r * 0.72), ty - 0.55, sin(a) * (r * 0.72), 0.32, 0.32, 0.32, 0.7, null, ink.kind.enamel, 6);
+        }
+      }
+    }
+    if (decorated) {
+      ink.oval(tg, 'ffe855/e08b26', 0, 11.4, 0, 0.78, 0.92, 0.36, 0.8, null, ink.kind.enamel, 7);
+    }
+  }
+
+  function addSnowman(parent, x, y, z, yaw = 0, scale = 1.0) {
+    const sg = ink.group(parent, x, y, z);
+    sg.rotation.y = yaw;
+    sg.scale.setScalar(scale);
+    ink.oval(sg, 'f7fbff/bdd0e6', 0, 0.95, 0, 1.05, 0.98, 1.05, 0.88, null, ink.kind.porcelain, 9);
+    ink.oval(sg, 'f7fbff/bdd0e6', 0, 2.25, 0, 0.78, 0.75, 0.78, 0.88, null, ink.kind.porcelain, 9);
+    ink.oval(sg, 'f7fbff/bdd0e6', 0, 3.25, 0, 0.55, 0.54, 0.55, 0.88, null, ink.kind.porcelain, 8);
+    // Bright holiday scarf + top hat + carrot nose!
+    const scarfCol = rng() < 0.5 ? 'e03a3e/961b26' : '3fa69b/1d5e63';
+    ink.cyl(sg, scarfCol, 0, 2.82, 0, 0.58, 0.62, 0.32, 8, 0.82, ink.kind.wax);
+    ink.box(sg, scarfCol, 0.45, 2.35, 0.45, 0.24, 0.9, 0.16, 0.75, ink.kind.wax);
+    ink.cyl(sg, '2e242b/171217', 0, 3.78, 0, 0.66, 0.66, 0.14, 8, 0.85, ink.kind.ink);
+    ink.cyl(sg, '2e242b/171217', 0, 4.25, 0, 0.42, 0.44, 0.85, 8, 0.85, ink.kind.ink);
+    ink.cyl(sg, 'f07832/b04215', 0, 3.22, 0.62, 0.04, 0.14, 0.68, 6, 0.75, ink.kind.wax).rotation.x = pi / 2;
+    // Twig arms
+    const aL = ink.box(sg, '7d4a26/4a2912', -1.05, 2.4, 0, 1.2, 0.12, 0.12, 0.7, ink.kind.wood);
+    aL.rotation.z = 0.32;
+    const aR = ink.box(sg, '7d4a26/4a2912', 1.05, 2.4, 0, 1.2, 0.12, 0.12, 0.7, ink.kind.wood);
+    aR.rotation.z = -0.32;
+  }
+
+  function addGingerbreadChalet(parent, x, y, z, yaw, w, h, d, wallCol, roofCol) {
+    const cg = ink.group(parent, x, y, z);
+    cg.rotation.y = yaw;
+    // Stone foundation + cozy timber/gingerbread chalet walls
+    ink.box(cg, 'cdd6e0/8c99ab', 0, 0.6, 0, w + 0.4, 1.2, d + 0.4, 0.9, ink.kind.stone);
+    ink.box(cg, wallCol, 0, 1.2 + h * 0.5, 0, w, h, d, 0.94, ink.kind.wood);
+
+    // Pitched snowy alpine roof (thick snow blanket over festive shingles!)
+    const roofH = Math.max(3.6, w * 0.32);
+    const hw = w * 0.5 + 0.85, hd = d * 0.5 + 0.85;
+    const rPos = [
+      -hw, 0, hd,  hw, 0, hd,  hw, roofH, 0,  -hw, 0, hd,  hw, roofH, 0, -hw, roofH, 0,
+       hw, 0, -hd, -hw, 0, -hd, -hw, roofH, 0,  hw, 0, -hd, -hw, roofH, 0,  hw, roofH, 0,
+      -hw, 0, -hd, -hw, 0, hd, -hw, roofH, 0,
+       hw, 0, hd,   hw, 0, -hd, hw, roofH, 0,
+    ];
+    const rGeo = new T.BufferGeometry();
+    rGeo.setAttribute('position', new T.Float32BufferAttribute(rPos, 3));
+    rGeo.computeVertexNormals();
+    const rMesh = ink.paint(rGeo, roofCol, cg, 0.92, ink.kind.wax);
+    rMesh.position.y = 1.2 + h;
+
+    // Thick pillowy snow layer crowning the pitched roof!
+    const snowRoof = ink.paint(rGeo.clone(), 'f7fbff/bfd0e6', cg, 0.78, ink.kind.porcelain);
+    snowRoof.position.y = 1.2 + h + 0.42;
+    snowRoof.scale.set(1.01, 0.98, 1.01);
+
+    // Brick chimney with snow rim
+    ink.box(cg, 'c95740/852720', w * 0.28, 1.2 + h + roofH * 0.68, -d * 0.16, 1.4, 3.2, 1.4, 0.88, ink.kind.stone);
+    ink.box(cg, 'f7fbff/bfd0e6', w * 0.28, 1.2 + h + roofH * 0.68 + 1.65, -d * 0.16, 1.65, 0.38, 1.65, 0.72, ink.kind.porcelain);
+
+    // Warm glowing golden Christmas chalet windows + festive door with holly wreath!
+    const fz = d * 0.5 + 0.12;
+    ink.box(cg, '7d4724/4a2812', 0, 2.55, fz, 2.1, 3.1, 0.22, 0.88, ink.kind.wood);
+    ink.paint(new T.TorusGeometry(0.52, 0.16, 6, 14), '2d7849/18472e', cg, 0.75, ink.kind.leaf).position.set(0, 3.0, fz + 0.16);
+    ink.oval(cg, 'e03a3e/961b26', 0, 2.55, fz + 0.22, 0.22, 0.22, 0.14, 0.7, null, ink.kind.enamel, 6);
+
+    for (const wx of [-w * 0.31, w * 0.31]) {
+      ink.box(cg, 'ffe67a/d98d1e', wx, 3.2, fz, 2.1, 2.0, 0.16, 0.78, ink.kind.enamel);
+      ink.box(cg, 'f7fbff/bfd0e6', wx, 2.12, fz + 0.16, 2.35, 0.28, 0.35, 0.7, ink.kind.porcelain);
+      if (h > 6.4) {
+        ink.box(cg, 'ffe67a/d98d1e', wx, 6.2, fz, 2.0, 1.9, 0.16, 0.78, ink.kind.enamel);
+      }
+    }
+
+    // Colorful glowing Christmas string lights lining the front roof eave!
+    const lightCols = ['ff595e/a81c26', 'ffe855/d98d1e', '4ee0cc/227d80', '66b2ff/245d99'];
+    const nBulbs = Math.max(5, Math.floor(w / 1.8));
+    for (let b = 0; b < nBulbs; b++) {
+      const bx = lerp(-hw + 0.7, hw - 0.7, b / (nBulbs - 1));
+      ink.oval(cg, lightCols[b % lightCols.length], bx, 1.05 + h, hd + 0.08, 0.24, 0.28, 0.24, 0.65, null, ink.kind.enamel, 6);
+    }
+
+    registerCollider(x, z, w + 0.6, d + 0.6, yaw);
+    placed.push({ x, z, r: Math.hypot(w, d) * 0.5 + 2.5 });
+  }
+
+  function addToyWorkshop(parent, x, y, z, yaw) {
+    addGingerbreadChalet(parent, x, y, z, yaw, 18.5, 8.2, 11.5, 'd68c54/8c4f24', 'e03a3e/961b26');
+    const sg = ink.group(parent, x, y, z);
+    sg.rotation.y = yaw;
+    // Festive Toyshop marquee & giant stacked gift boxes on the snowy front porch!
+    ink.box(sg, 'ffe866/e08b26', 0, 9.8, 6.3, 11.0, 2.1, 0.55, 0.9, ink.kind.enamel);
+    ink.box(sg, 'e03a3e/961b26', 0, 9.8, 6.62, 9.6, 1.25, 0.14, 0.75, ink.kind.wax);
+    ink.box(sg, '348c52/1b5233', -5.4, 1.1, 6.8, 2.2, 2.2, 2.2, 0.85, ink.kind.wax);
+    ink.box(sg, 'ffe855/d98d1e', -5.4, 1.1, 6.8, 2.35, 0.36, 2.35, 0.7, ink.kind.enamel);
+    ink.box(sg, 'e03a3e/961b26', 5.2, 0.95, 6.9, 1.9, 1.9, 1.9, 0.85, ink.kind.wax);
+    ink.box(sg, 'f8fbff/c2d2e3', 5.2, 0.95, 6.9, 0.35, 2.02, 2.02, 0.7, ink.kind.porcelain);
+  }
+
+  // ---- 2. Place Toy Workshops, Snow Chalets, Giant Christmas Trees & Snowmen around the Circuit! ----
+  const N = track.samples.length;
+  const chaletWalls = ['d99b66/945b2e', 'f2e3cc/c2ad8e', 'e8c0a8/b37c62', 'd6e3eb/92a8ba', 'ebd3c8/b58d82'];
+  const chaletRoofs = ['df3b3f/941b26', '2f7a4d/194730', '4a6d8c/27415c', '8c4a62/542438'];
+
+  for (const ws of [{ u: 0.042, side: 1 }, { u: 0.665, side: -1 }]) {
+    const s = track.samples[Math.floor(ws.u * N) % N];
+    const p = s.pos.clone().addScaledVector(s.right, ws.side * 31.5);
+    const yaw = Math.atan2(-s.right.x * ws.side, -s.right.z * ws.side);
+    const y = track.groundHeightAt(p.x, p.z) - 0.15;
+    if (isFootprintClear(p.x, p.z, 19, 13, yaw)) {
+      addToyWorkshop(getChunk(p.x, p.z), p.x, y, p.z, yaw);
+    }
+  }
+
+  for (let i = 10; i < N; i += 8) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    for (const side of [-1, 1]) {
+      if (rng() < 0.22) continue;
+      const dist = 28.5 + rng() * 11;
+      const p = s.pos.clone().addScaledVector(s.right, side * dist);
+      const yaw = Math.atan2(-s.right.x * side, -s.right.z * side) + (rng() - 0.5) * 0.25;
+      const y = track.groundHeightAt(p.x, p.z) - 0.15;
+      const ch = getChunk(p.x, p.z);
+      const roll = rng();
+
+      if (roll < 0.52) {
+        const w = 9 + rng() * 6, h = 5.4 + rng() * 3.8, d = 8 + rng() * 4;
+        if (!overlaps(p.x, p.z, Math.hypot(w, d) * 0.5 + 2.5) && isFootprintClear(p.x, p.z, w, d, yaw)) {
+          addGingerbreadChalet(
+            ch, p.x, y, p.z, yaw, w, h, d,
+            chaletWalls[Math.floor(rng() * chaletWalls.length)],
+            chaletRoofs[Math.floor(rng() * chaletRoofs.length)]
+          );
+        }
+      } else if (roll < 0.84) {
+        if (!overlaps(p.x, p.z, 5.5) && isFootprintClear(p.x, p.z, 5, 5, yaw)) {
+          addChristmasTree(ch, p.x, y, p.z, 0.95 + rng() * 0.55, rng() < 0.72);
+          registerCollider(p.x, p.z, 3.2, 3.2, yaw);
+          placed.push({ x: p.x, z: p.z, r: 5.5 });
+        }
+      } else {
+        if (!overlaps(p.x, p.z, 4.5) && isFootprintClear(p.x, p.z, 3, 3, yaw)) {
+          addSnowman(ch, p.x, y, p.z, yaw, 1.05 + rng() * 0.35);
+          placed.push({ x: p.x, z: p.z, r: 4.5 });
+        }
+      }
+    }
+  }
+
+  // Evergreen Snow Forests & Holiday Trees filling the open wintry background hills!
+  for (let k = 0; k < 56; k++) {
+    const a = rng() * tau;
+    const rad = 42 + rng() * 215;
+    const px = cos(a) * rad, pz = sin(a) * rad;
+    if (isInFrozenLake(px, pz, 10)) continue;
+    if (track.sampleClosest(v(px, 0, pz)).absLateral < 36) continue;
+    if (overlaps(px, pz, 8)) continue;
+    const ch = getChunk(px, pz);
+    addChristmasTree(ch, px, track.groundHeightAt(px, pz) - 0.2, pz, 1.0 + rng() * 0.65, k % 3 === 0);
+    placed.push({ x: px, z: pz, r: 7.5 });
+  }
+
+  // Warm Holiday Streetlamps with red bows along the snowy sidewalks!
+  for (let i = 0; i < N; i += 14) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    const side = (i / 14) % 2 === 0 ? 1 : -1;
+    const p = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 2.2));
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const lg = ink.group(getChunk(p.x, p.z), p.x, s.pos.y, p.z);
+    lg.rotation.y = yaw;
+    ink.cyl(lg, '2f4a3c/1a2b23', 0, 3.8, 0, 0.16, 0.22, 7.6, 6, 0.82, ink.kind.ink);
+    ink.box(lg, '2f4a3c/1a2b23', -side * 0.9, 7.35, 0, 2.0, 0.2, 0.2, 0.78, ink.kind.ink);
+    ink.oval(lg, 'ffe57a/d98d1e', -side * 1.75, 7.0, 0, 0.56, 0.64, 0.56, 0.72, null, ink.kind.enamel, 7);
+    ink.box(lg, 'e03a3e/961b26', 0, 5.4, 0, 0.55, 0.55, 0.55, 0.75, ink.kind.wax);
+  }
+
+  // Grounded Festive Holiday Garland & Pennant Strings: EVERY string connects solidly to left & right grounded poles!
+  for (const u of [0.032, 0.062, 0.665, 0.700]) {
+    const s = track.samples[Math.floor(u * N) % N];
+    if (s.isBridge) continue;
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const bg = ink.group(holidayRoot, s.pos.x, s.pos.y, s.pos.z);
+    bg.rotation.y = yaw;
+    const wireY = 9.8;
+    const poleX = ROAD_HALF_WIDTH + CURB_WIDTH + 2.2;
+
+    // Grounded candy-striped holiday wooden posts with snow-capped stone pedestals!
+    for (const side of [-1, 1]) {
+      ink.box(bg, 'e6eef7/a6bad1', side * poleX, 0.5, 0, 1.15, 1.2, 1.15, 0.86, ink.kind.porcelain);
+      ink.cyl(bg, '7d4a26/4a2912', side * poleX, wireY * 0.5 + 0.3, 0, 0.22, 0.28, wireY + 0.6, 8, 0.85, ink.kind.wood);
+      ink.oval(bg, 'ffe855/e08b26', side * poleX, wireY + 0.72, 0, 0.38, 0.40, 0.38, 0.78, null, ink.kind.enamel, 7);
+    }
+
+    // Segmented catenary evergreen garland string anchored cleanly from pole to pole!
+    const segs = 12;
+    for (let j = 0; j < segs; j++) {
+      const f0 = j / segs, f1 = (j + 1) / segs;
+      const x0 = -poleX + f0 * (poleX * 2);
+      const x1 = -poleX + f1 * (poleX * 2);
+      const y0 = wireY - (1 - Math.pow(f0 * 2 - 1, 2)) * 1.25;
+      const y1 = wireY - (1 - Math.pow(f1 * 2 - 1, 2)) * 1.25;
+      const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
+      const seg = ink.box(bg, '2d7849/18472e', (x0 + x1) * 0.5, (y0 + y1) * 0.5, 0, len, 0.24, 0.24, 0.72, ink.kind.leaf);
+      seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+    }
+
+    const flagCols = ['e03a3e/961b26', '348c52/1b5233', 'ffe855/d98d1e', 'f8fbff/c2d2e3'];
+    for (let f = -9; f <= 9; f++) {
+      const tNorm = f / 10;
+      const fx = tNorm * (poleX - 0.7);
+      const sag = -(1 - tNorm * tNorm) * 1.25;
+      const fl = ink.oval(bg, flagCols[Math.abs(f) % flagCols.length], fx, wireY + sag - 0.55, 0, 0.42, 0.50, 0.42, 0.72, null, ink.kind.enamel, 7);
+      flags.push({ node: fl, phase: f * 0.55 + u * 20 });
+    }
+  }
+
+  for (const ch of chunks) ink.join(ch, true);
+
+  // ---- 3. ~55 Smashable Holiday Roadside Props (Wrapped Christmas Gifts, Candy-Cane Posts & Mini-Snowmen!) ----
+  const propRoot = ink.group(holidayRoot);
+  const props = [];
+  const giftCols = [
+    ['e03a3e/961b26', 'ffe855/d98d1e'],
+    ['348c52/1b5233', 'e03a3e/961b26'],
+    ['4ea8e0/245d99', 'f8fbff/c2d2e3'],
+    ['9c5cb8/5c2c7a', 'ffe855/d98d1e'],
+  ];
+
+  for (let i = 6; i < N; i += 8) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    const side = (i % 16 === 6) ? 1 : -1;
+    const lat = side * (ROAD_HALF_WIDTH + 2.9 + rng() * 2.0);
+    const p = s.pos.clone().addScaledVector(s.right, lat);
+    const py = s.pos.y + lat * s.right.y + 0.14;
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+    const node = ink.group(propRoot, p.x, py, p.z);
+    node.rotation.y = yaw;
+    const kindIdx = i % 3;
+    let colorTags, sfx;
+
+    if (kindIdx === 0) {
+      // Giant Colorful Wrapped Christmas Gift Box with Ribbon & Bow!
+      const [boxC, ribC] = giftCols[(i / 8 | 0) % giftCols.length];
+      ink.box(node, boxC, 0, 0.8, 0, 1.6, 1.6, 1.6, 0.88, ink.kind.wax);
+      ink.box(node, ribC, 0, 0.8, 0, 1.68, 0.34, 1.68, 0.72, ink.kind.enamel);
+      ink.box(node, ribC, 0, 0.8, 0, 0.34, 1.68, 1.68, 0.72, ink.kind.enamel);
+      ink.oval(node, ribC, 0, 1.75, 0, 0.55, 0.32, 0.55, 0.7, null, ink.kind.enamel, 6);
+      colorTags = [boxC, ribC, 'f8fbff/c2d2e3'];
+      sfx = 'wood';
+    } else if (kindIdx === 1) {
+      // Striped Candy-Cane Roadside Post!
+      ink.cyl(node, 'e03a3e/961b26', 0, 0.75, 0, 0.24, 0.24, 1.5, 7, 0.85, ink.kind.wax);
+      ink.cyl(node, 'f8fbff/c2d2e3', 0, 1.75, 0, 0.24, 0.24, 0.7, 7, 0.82, ink.kind.porcelain);
+      ink.oval(node, 'e03a3e/961b26', 0.28, 2.25, 0, 0.42, 0.34, 0.24, 0.8, null, ink.kind.wax, 7);
+      colorTags = ['e03a3e/961b26', 'f8fbff/c2d2e3'];
+      sfx = 'plastic';
+    } else {
+      // Cheerful Smashable Mini-Snowman!
+      ink.oval(node, 'f7fbff/bdd0e6', 0, 0.65, 0, 0.72, 0.68, 0.72, 0.85, null, ink.kind.porcelain, 7);
+      ink.oval(node, 'f7fbff/bdd0e6', 0, 1.52, 0, 0.50, 0.48, 0.50, 0.85, null, ink.kind.porcelain, 7);
+      ink.cyl(node, 'e03a3e/961b26', 0, 1.15, 0, 0.46, 0.46, 0.22, 7, 0.75, ink.kind.wax);
+      colorTags = ['f7fbff/bdd0e6', 'e03a3e/961b26', 'f07832/b04215'];
+      sfx = 'plastic';
+    }
+
+    props.push({
+      node, homePos: v(p.x, py, p.z), homeYaw: yaw, pos: v(p.x, py, p.z),
+      vel: v(0, 0, 0), rotVel: v(0, 0, 0), radius: 1.35, intact: true,
+      respawnTimer: 0, flyTimer: 0, colorTags, sfx,
+    });
+  }
+
+  function smashProp(pr, vx, vz) {
+    if (!pr.intact) return;
+    pr.intact = false;
+    pr.respawnTimer = 16.0;
+    pr.flyTimer = 1.05;
+    pr.vel.set(vx * 0.95 + (Math.random() - 0.5) * 14, 10.5 + Math.random() * 6, vz * 0.95 + (Math.random() - 0.5) * 14);
+    pr.rotVel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 14);
+  }
+
+  function stepProps(dt) {
+    for (const pr of props) {
+      if (pr.intact) continue;
+      if (pr.flyTimer > 0) {
+        pr.flyTimer -= dt;
+        pr.vel.y -= 28 * dt;
+        pr.pos.addScaledVector(pr.vel, dt);
+        pr.node.position.copy(pr.pos);
+        pr.node.rotation.x += pr.rotVel.x * dt;
+        pr.node.rotation.y += pr.rotVel.y * dt;
+        pr.node.rotation.z += pr.rotVel.z * dt;
+        if (pr.flyTimer <= 0) pr.node.visible = false;
+      } else {
+        pr.respawnTimer -= dt;
+        if (pr.respawnTimer <= 0) {
+          pr.intact = true;
+          pr.pos.copy(pr.homePos);
+          pr.node.position.copy(pr.homePos);
+          pr.node.rotation.set(0, pr.homeYaw, 0);
+          pr.node.visible = true;
+        }
+      }
+    }
+  }
+
+  function resetProps() {
+    for (const pr of props) {
+      pr.intact = true;
+      pr.flyTimer = 0;
+      pr.respawnTimer = 0;
+      pr.pos.copy(pr.homePos);
+      pr.node.position.copy(pr.homePos);
+      pr.node.rotation.set(0, pr.homeYaw, 0);
+      pr.node.visible = true;
+    }
+  }
+
+  function animate(t) {
+    for (const fl of flags) {
+      fl.node.position.y += sin(t * 3.8 + fl.phase) * 0.002;
+    }
+  }
+
+  function dispose() {
+    ink.scene.remove(holidayRoot);
+  }
+
+  return { colliders, props, smashProp, stepProps, resetProps, animate, dispose };
+}

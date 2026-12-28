@@ -177,6 +177,11 @@ export function buildCanyonTrack(ink) {
   const ctrl = CANYON_CONTROL_POINTS.map(([x, y, z]) => v(x, y, z));
   const curve = new T.CatmullRomCurve3(ctrl, true, 'centripetal', 0.48);
 
+  const GAP_START_IDX = 128; // Cliff take-off edge on high Red Mesa Overlook (~12m high!)
+  const GAP_END_IDX = 140;   // Far landing cliff (~41m open valley chasm between cliffs!)
+  const CLIFF_RAMP_IDX = 124;
+  const CLIFF_APPROACH_IDX = 104;
+
   const N = 500;
   const samples = [];
   for (let i = 0; i < N; i++) {
@@ -185,7 +190,8 @@ export function buildCanyonTrack(ink) {
     const tangent = curve.getTangentAt(u).normalize();
     const right = v().crossVectors(v(0, 1, 0), tangent).normalize();
     const up = v().crossVectors(right, tangent).normalize();
-    samples.push({ u, pos, tangent, right, up, s: 0, curvature: 0, bank: 0, isBridge: false });
+    const isGap = i >= GAP_START_IDX && i <= GAP_END_IDX;
+    samples.push({ u, pos, tangent, right, up, s: 0, curvature: 0, bank: 0, isBridge: false, isGap });
   }
 
   let totalLen = 0;
@@ -292,6 +298,7 @@ export function buildCanyonTrack(ink) {
       roadY,
       curvature: lerp(a.curvature, b.curvature, frac),
       isBridge: a.isBridge || b.isBridge,
+      isGap: a.isGap && b.isGap,
     };
   }
 
@@ -304,14 +311,35 @@ export function buildCanyonTrack(ink) {
     return 2.6 + mesa + undul;
   }
 
+  // Compute smooth signed distance to the Red Mesa Canyon Valley Gorge (cuts straight across the cliff break!)
+  const gapMid = samples[Math.floor((GAP_START_IDX + GAP_END_IDX) * 0.5)];
+  const gapSpanHalf = samples[GAP_START_IDX].pos.distanceTo(samples[GAP_END_IDX].pos) * 0.5;
+  function valleyChasmDepth(x, z) {
+    const dx = x - gapMid.pos.x;
+    const dz = z - gapMid.pos.z;
+    const along = Math.abs(dx * gapMid.tangent.x + dz * gapMid.tangent.z);
+    const across = Math.abs(dx * gapMid.right.x + dz * gapMid.right.z);
+    if (along > gapSpanHalf + 10 || across > 110) return 0;
+    const alongMask = 1 - sm(Math.max(2, gapSpanHalf - 4.0), gapSpanHalf + 3.5, along);
+    const acrossMask = 1 - sm(75, 110, across);
+    return alongMask * acrossMask;
+  }
+
   function groundHeightAt(x, z) {
     const cDist = oasisSignedDist(x, z);
     const q = sampleClosest(v(x, 0, z));
     let baseY = townElevation(x, z);
 
-    if (!q.isBridge && q.absLateral < 35) {
+    if (!q.isBridge && !q.isGap && q.absLateral < 35) {
       const t = sm(14, 35, q.absLateral);
       baseY = lerp(q.roadY - 0.14, baseY, t);
+    }
+
+    // Carve the dramatic 16m-deep Redrock Canyon Valley Chasm cleanly between the two cliffs!
+    const gorgeCut = valleyChasmDepth(x, z);
+    if (gorgeCut > 0.001) {
+      const valleyFloorY = -4.2 + 0.8 * sin(x * 0.08) * cos(z * 0.08);
+      baseY = lerp(baseY, valleyFloorY, gorgeCut);
     }
 
     if (cDist < 12) {
@@ -410,7 +438,9 @@ export function buildCanyonTrack(ink) {
       xyz.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
       uv.push(0, dist * uScale, Math.abs(outerLat - innerLat) * uScale, dist * uScale);
       if (i < N) {
-        const isB = samples[i].isBridge || samples[(i + 1) % N].isBridge;
+        const s0 = samples[i], s1 = samples[(i + 1) % N];
+        if (s0.isGap || s1.isGap) continue; // Open Canyon Valley Chasm — NO road over the cliff break!
+        const isB = s0.isBridge || s1.isBridge;
         if ((skipBridge && isB) || (onlyBridge && !isB)) continue;
         const base = i * 2;
         ix.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
@@ -440,7 +470,7 @@ export function buildCanyonTrack(ink) {
     for (let i = 0; i < N; i += 2) {
       const s0 = samples[i];
       const s1 = samples[(i + 2) % N];
-      if (s0.isBridge && s1.isBridge) continue;
+      if ((s0.isBridge && s1.isBridge) || s0.isGap || s1.isGap) continue;
       const onApex = Math.abs(s0.curvature) > 0.009;
       const col = onApex
         ? Math.floor(i / 2) % 2 === 0 ? 'df5a3a/962520' : 'f7eed8/c9ba9e'
@@ -466,6 +496,7 @@ export function buildCanyonTrack(ink) {
   for (let i = 0; i < N; i += 4) {
     const s0 = samples[i];
     const s1 = samples[(i + 2) % N];
+    if (s0.isGap || s1.isGap) continue;
     for (const off of [-0.42, 0.42]) {
       const g = new T.BufferGeometry();
       const xyz = [
@@ -484,6 +515,7 @@ export function buildCanyonTrack(ink) {
   for (let i = 0; i < N; i += 6) {
     const s0 = samples[i];
     const s1 = samples[(i + 2) % N];
+    if (s0.isGap || s1.isGap) continue;
     for (const laneX of [-7.75, 7.75]) {
       const g = new T.BufferGeometry();
       const xyz = [
@@ -518,13 +550,13 @@ export function buildCanyonTrack(ink) {
   }
   ink.join(markGroup, true);
 
-  // ---- 3. Painted Chalk Boost Pads (5 High-Speed Canyon Zones!) ----
+  // ---- 3. Painted Chalk Boost Pads (including Momentum Pad leading into the Cliff Valley Jump!) ----
   const boostPads = [];
   {
     const padRoot = ink.group(worldGroup);
     const padSpecs = [
-      { u: 0.165, lat: -5.5 },
-      { u: 0.335, lat: 6.2 },
+      { u: 0.215, lat: 0.0 },   // Momentum Boost Pad right on the Red Mesa Cliff Jump approach!
+      { u: 0.365, lat: 5.8 },
       { u: 0.525, lat: -5.2 },
       { u: 0.725, lat: 4.5 },
       { u: 0.905, lat: 0.0 },
@@ -551,123 +583,139 @@ export function buildCanyonTrack(ink) {
     ink.join(padRoot, true);
   }
 
-  // ---- 4. Desert Timber Stunt Jump Ramp & Two Corkscrew Barrel-Roll Spin Ramps! ----
+  // ---- 4. FULL-WIDTH (31m) CANYON CLIFF LAUNCH RAMP + OPEN VALLEY CHASM & FAR CLIFF LANDING! ----
+  // Standalone regular & barrel-roll spinner ramps removed — only this dramatic cliff-to-cliff momentum jump!
   const ramps = [];
   {
-    const rampRoot = ink.group(worldGroup);
-    const rampSpecs = [
-      { u: 0.068, lat: 7.4, length: 17.5, width: 9.2, height: 4.35, launchVy: 23.5, type: 'jump', spinDir: 0 },
-      { u: 0.068, lat: -7.4, length: 18.0, width: 8.6, height: 4.55, launchVy: 24.5, type: 'barrel', spinDir: 1 },
-      { u: 0.615, lat: -7.2, length: 18.0, width: 8.6, height: 4.55, launchVy: 24.5, type: 'barrel', spinDir: -1 },
-    ];
-    for (const rs of rampSpecs) {
-      const idx = Math.floor(rs.u * N) % N;
-      const s = samples[idx];
-      const pos = s.pos.clone().addScaledVector(s.right, rs.lat);
-      pos.y = s.pos.y + rs.lat * s.right.y + 0.04;
-      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const cliffGroup = ink.group(worldGroup);
+    const sTake = samples[GAP_START_IDX - 1];
+    const sRamp = samples[CLIFF_RAMP_IDX];
+    const sLand = samples[GAP_END_IDX + 1];
+    const rampYaw = Math.atan2(sRamp.tangent.x, sRamp.tangent.z);
+    const landYaw = Math.atan2(sLand.tangent.x, sLand.tangent.z);
 
-      const rg = ink.group(rampRoot, pos.x, pos.y, pos.z);
-      rg.rotation.y = yaw;
+    // 4A. Sculpted Vertical Red Sandstone Cliff Faces plunging 16m down on BOTH sides of the valley!
+    for (const [sEdge, edgeYaw, dirSign] of [[sTake, rampYaw, 1], [sLand, landYaw, -1]]) {
+      const cg = ink.group(cliffGroup, sEdge.pos.x, sEdge.pos.y, sEdge.pos.z);
+      cg.rotation.y = edgeYaw;
+      // Layered wide redrock cliff wall strata spanning past both road shoulders into the mesa walls!
+      ink.box(cg, 'c95e3d/822b20', 0, -4.5, -dirSign * 2.5, ROAD_HALF_WIDTH * 2 + 28, 9.0, 7.5, 0.92, ink.kind.rock);
+      ink.box(cg, 'de7e52/993e28', 0, -11.5, -dirSign * 3.8, ROAD_HALF_WIDTH * 2 + 38, 8.5, 10.5, 0.90, ink.kind.rock);
+      ink.box(cg, 'eda96b/b36938', 0, -0.45, -dirSign * 1.4, ROAD_HALF_WIDTH * 2 + 16, 1.1, 4.0, 0.85, ink.kind.stone);
+      // Flanking redrock canyon cliff buttresses framing the jump left & right
+      for (const side of [-1, 1]) {
+        ink.box(cg, 'c95e3d/822b20', side * (ROAD_HALF_WIDTH + 13.5), -3.5, -dirSign * 2.0, 12, 16, 12, 0.9, ink.kind.rock);
+      }
+    }
 
-      const hw = rs.width * 0.5;
-      const hl = rs.length * 0.5;
-      const h = rs.height;
-      const segs = 10;
-      const isBarrel = rs.type === 'barrel';
-      const spinDir = rs.spinDir || 1;
-      const twistH = isBarrel ? 2.55 : 0;
+    // Sparkling turquoise canyon river stream & scattered red boulders down in the deep valley floor!
+    const vg = ink.group(cliffGroup, gapMid.pos.x, -4.0, gapMid.pos.z);
+    vg.rotation.y = Math.atan2(gapMid.tangent.x, gapMid.tangent.z);
+    const creek = new T.PlaneGeometry(170, 16);
+    creek.rotateX(-pi / 2);
+    ink.paint(creek, '4dc9c0/227d82', vg, 0.55, ink.kind.water).position.y = 0.25;
+    for (let k = -4; k <= 4; k++) {
+      ink.oval(vg, 'c95e3d/822b20', k * 14 + 3, 1.1, (k % 2 === 0 ? 11 : -11), 3.6, 2.2, 2.8, 0.85, null, ink.kind.rock, 7);
+    }
 
-      const surfY = (f, sideX) => {
-        const curveY = h * Math.pow(f, 1.38);
-        if (!isBarrel) return curveY;
-        const twistFactor = Math.pow(f, 1.25);
-        const sideNorm = sideX / hw;
-        const bank = Math.max(0, sideNorm * spinDir) * twistH * twistFactor;
-        const drop = Math.max(0, -sideNorm * spinDir) * 0.55 * twistFactor;
-        return Math.max(0.06, curveY + bank - drop);
-      };
+    // 4B. Full-Width 31m Reinforced Timber & Steel Canyon Launch Ramp leading off the Take-Off Cliff!
+    const rampW = ROAD_HALF_WIDTH * 2; // Full 31.0m width across ALL 4 lanes!
+    const rampL = 22.0;
+    const rampH = 4.6;
+    const hw = rampW * 0.5;
+    const hl = rampL * 0.5;
+    const rg = ink.group(cliffGroup, sRamp.pos.x, sRamp.pos.y, sRamp.pos.z);
+    rg.rotation.y = rampYaw;
 
-      const deckPos = [], deckUv = [], deckIx = [];
+    const segs = 10;
+    const deckPos = [], deckUv = [], deckIx = [];
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const z = -hl + f * rampL;
+      const y = 0.05 + rampH * Math.pow(f, 1.24);
+      deckPos.push(-hw, y, z, hw, y, z);
+      deckUv.push(0, f * 4, 3, f * 4);
+      if (i < segs) {
+        const b = i * 2;
+        deckIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+    }
+    const deckGeo = new T.BufferGeometry();
+    deckGeo.setAttribute('position', new T.Float32BufferAttribute(deckPos, 3));
+    deckGeo.setAttribute('uv', new T.Float32BufferAttribute(deckUv, 2));
+    deckGeo.setIndex(deckIx);
+    deckGeo.computeVertexNormals();
+    ink.paint(deckGeo, 'c98746/854b20', rg, 0.94, ink.kind.wood);
+
+    // Side structural walls & deep steel-and-timber cliff trestle pilings under the launch lip!
+    for (const side of [-1, 1]) {
+      const sx = side * hw;
+      const sPos = [], sUv = [], sIx = [];
       for (let i = 0; i <= segs; i++) {
         const f = i / segs;
-        const z = -hl + f * rs.length;
-        deckPos.push(-hw, surfY(f, -hw), z, hw, surfY(f, hw), z);
-        deckUv.push(0, f * 3, 1, f * 3);
+        const z = -hl + f * rampL;
+        sPos.push(sx, 0, z, sx, 0.05 + rampH * Math.pow(f, 1.24), z);
+        sUv.push(f * 3, 0, f * 3, 1);
         if (i < segs) {
           const b = i * 2;
-          deckIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+          if (side < 0) sIx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          else sIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
         }
       }
-      const deckGeo = new T.BufferGeometry();
-      deckGeo.setAttribute('position', new T.Float32BufferAttribute(deckPos, 3));
-      deckGeo.setAttribute('uv', new T.Float32BufferAttribute(deckUv, 2));
-      deckGeo.setIndex(deckIx);
-      deckGeo.computeVertexNormals();
-      ink.paint(deckGeo, isBarrel ? '45b5a6/1e6e78' : 'd68c49/8c4f20', rg, 0.92, isBarrel ? ink.kind.wax : ink.kind.wood);
-
-      for (const side of [-1, 1]) {
-        const sx = side * hw;
-        const sPos = [], sUv = [], sIx = [];
-        for (let i = 0; i <= segs; i++) {
-          const f = i / segs;
-          const z = -hl + f * rs.length;
-          sPos.push(sx, 0, z, sx, surfY(f, sx), z);
-          sUv.push(f * 3, 0, f * 3, 1);
-          if (i < segs) {
-            const b = i * 2;
-            if (side < 0) sIx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-            else sIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
-          }
-        }
-        const sGeo = new T.BufferGeometry();
-        sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3));
-        sGeo.setAttribute('uv', new T.Float32BufferAttribute(sUv, 2));
-        sGeo.setIndex(sIx);
-        sGeo.computeVertexNormals();
-        ink.paint(sGeo, isBarrel ? '2c5f73/1a3847' : '99582c/5e3116', rg, 0.85, ink.kind.wood);
-      }
-
-      const backYLeft = surfY(1, -hw);
-      const backYRight = surfY(1, hw);
-      const backGeo = new T.BufferGeometry();
-      backGeo.setAttribute('position', new T.Float32BufferAttribute([
-        -hw, 0, hl, hw, 0, hl, hw, backYRight, hl, -hw, backYLeft, hl,
-      ], 3));
-      backGeo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-      backGeo.setIndex([0, 1, 2, 0, 2, 3]);
-      backGeo.computeVertexNormals();
-      ink.paint(backGeo, isBarrel ? '2c5f73/1a3847' : '99582c/5e3116', rg, 0.85, ink.kind.wood);
-
-      for (let st = 0; st < 5; st++) {
-        const f = 0.14 + st * 0.19;
-        const sz = -hl + f * rs.length;
-        const yL = surfY(f, -hw), yR = surfY(f, hw);
-        const yMid = (yL + yR) * 0.5 + 0.08;
-        const slope = Math.atan2(surfY(Math.min(1, f + 0.05), 0) - surfY(Math.max(0, f - 0.05), 0), rs.length * 0.1);
-        const rollA = Math.atan2(yR - yL, rs.width);
-        const stripe = ink.box(
-          rg,
-          isBarrel ? (st % 2 === 0 ? 'ffe855/e08b26' : 'f8f0dc/cfc2a8') : (st % 2 === 0 ? 'ffe855/e08b26' : 'df533c/9c222e'),
-          0, yMid, sz, rs.width - 0.45, 0.10, 1.0, 0.65, ink.kind.enamel
-        );
-        stripe.rotation.x = -slope;
-        stripe.rotation.z = rollA;
-      }
-
-      ramps.push({
-        pos: pos.clone(),
-        tangent: s.tangent.clone(),
-        right: s.right.clone(),
-        halfW: hw + 0.55,
-        halfL: hl,
-        height: h,
-        launchVy: rs.launchVy,
-        type: rs.type,
-        spinDir,
-      });
+      const sGeo = new T.BufferGeometry();
+      sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3));
+      sGeo.setAttribute('uv', new T.Float32BufferAttribute(sUv, 2));
+      sGeo.setIndex(sIx);
+      sGeo.computeVertexNormals();
+      ink.paint(sGeo, '8f522b/542c14', rg, 0.88, ink.kind.wood);
+      // Red-steel guardrail curbs along both sides of the wide cliff ramp
+      const rail = ink.box(rg, 'df533c/9c222e', sx, rampH * 0.5 + 0.65, 0, 0.65, 0.95, rampL, 0.88, ink.kind.wax);
+      rail.rotation.x = -Math.atan2(rampH, rampL);
+      // Tall checkered cliff-edge warning beacons flanking the launch lip!
+      ink.cyl(rg, '6e4527/3d2312', side * (hw + 1.6), rampH + 1.8, hl, 0.25, 0.3, rampH + 4.4, 7, 0.85, ink.kind.wood);
+      ink.oval(rg, 'ffe855/e08b26', side * (hw + 1.6), rampH + 4.4, hl, 0.72, 0.72, 0.72, 0.75, null, ink.kind.enamel, 8);
     }
-    ink.join(rampRoot, true);
+
+    // Solid cliff-edge front support wall & trestle beams under launch lip
+    ink.box(rg, '8f522b/542c14', 0, rampH * 0.5 - 1.5, hl, rampW, rampH + 3.0, 1.4, 0.9, ink.kind.wood);
+
+    // Bold high-visibility gold & vermilion launch chevrons spanning the full 31m ramp!
+    for (let st = 0; st < 5; st++) {
+      const f = 0.14 + st * 0.19;
+      const sz = -hl + f * rampL;
+      const yMid = 0.14 + rampH * Math.pow(f, 1.24);
+      const slope = Math.atan2(1.24 * Math.pow(Math.max(0.12, f), 0.24) * rampH, rampL);
+      const stripe = ink.box(
+        rg,
+        st === 4 ? 'df533c/9c222e' : (st % 2 === 0 ? 'ffe855/e08b26' : 'faf3e1/cfc2a8'),
+        0, yMid, sz, rampW - 1.4, 0.12, 1.25, 0.72, ink.kind.enamel
+      );
+      stripe.rotation.x = -slope;
+    }
+
+    // Painted Landing Zone stripes on the far Landing Cliff!
+    const lg = ink.group(cliffGroup, sLand.pos.x, sLand.pos.y + 0.09, sLand.pos.z);
+    lg.rotation.y = landYaw;
+    ink.box(lg, 'ffe855/e08b26', 0, 0, 3.0, rampW - 1.2, 0.05, 1.4, 0.65, ink.kind.enamel);
+    ink.box(lg, '47d4be/227d80', 0, 0, 5.4, rampW - 1.2, 0.05, 1.2, 0.65, ink.kind.enamel);
+
+    ramps.push({
+      pos: sRamp.pos.clone(),
+      tangent: sRamp.tangent.clone(),
+      right: sRamp.right.clone(),
+      baseY: sRamp.pos.y,
+      width: rampW,
+      length: rampL,
+      height: rampH,
+      hL: rampH,
+      hR: rampH,
+      type: 'cliff',
+      spinDir: 0,
+      u: sRamp.u,
+      lat: 0,
+    });
+
+    ink.join(cliffGroup, true);
   }
 
   // ---- 5. Red-Iron & Timber Canyon Trestle Bridge over the Turquoise Oasis! ----
@@ -807,6 +855,8 @@ export function buildCanyonTrack(ink) {
   return {
     id: 'canyon',
     name: 'Redrock Canyon',
+    hasSnow: false,
+    cliffApproachIdx: CLIFF_APPROACH_IDX,
     samples,
     totalLen,
     roadHalfWidth: ROAD_HALF_WIDTH,
@@ -1105,7 +1155,7 @@ export function buildCanyonScenery(ink, track) {
   // Line both sides of the highway with varied Redrock Buttes, Adobe Outposts, Windmills & Saguaro Groves!
   for (let i = 10; i < N; i += 9) {
     const s = track.samples[i];
-    if (s.isBridge) continue;
+    if (s.isBridge || s.isGap || (i >= 116 && i <= 146)) continue;
     for (const side of [-1, 1]) {
       if (rng() < 0.24) continue;
       const dist = 29 + rng() * 14;
@@ -1177,7 +1227,7 @@ export function buildCanyonScenery(ink, track) {
   // Desert Canyon Roadside Highway Lantern Posts (glow warm golden amber at Sunset & Night!)
   for (let i = 0; i < N; i += 14) {
     const s = track.samples[i];
-    if (s.isBridge) continue;
+    if (s.isBridge || s.isGap || (i >= 118 && i <= 144)) continue;
     const side = (i / 14) % 2 === 0 ? 1 : -1;
     const p = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 2.2));
     const yaw = Math.atan2(s.tangent.x, s.tangent.z);
@@ -1189,16 +1239,42 @@ export function buildCanyonScenery(ink, track) {
     ink.oval(lg, 'ffe57a/d98d1e', -side * 1.75, 7.0, 0, 0.55, 0.62, 0.55, 0.7, null, ink.kind.enamel, 7);
   }
 
-  // Festive Southwest Pennant Bunting across the Highway near Start & Diner!
-  for (const u of [0.025, 0.048, 0.665, 0.695]) {
+  // Grounded Festive Southwest Pennant Bunting: every cable tied directly to solid wooden poles planted into the ground!
+  for (const u of [0.028, 0.055, 0.665, 0.695]) {
     const s = track.samples[Math.floor(u * N) % N];
+    if (s.isGap || s.isBridge) continue;
     const yaw = Math.atan2(s.tangent.x, s.tangent.z);
-    const bg = ink.group(canyonRoot, s.pos.x, s.pos.y + 9.2, s.pos.z);
+    const bg = ink.group(canyonRoot, s.pos.x, s.pos.y, s.pos.z);
     bg.rotation.y = yaw;
-    ink.box(bg, '4a3a3e/2a2024', 0, 0, 0, ROAD_HALF_WIDTH * 2 + 6, 0.1, 0.1, 0.5, ink.kind.ink);
+    const wireY = 9.4;
+    const poleX = ROAD_HALF_WIDTH + CURB_WIDTH + 2.2;
+
+    // Grounded timber canyon poles with sandstone footing blocks!
+    for (const side of [-1, 1]) {
+      ink.box(bg, 'd99562/9c5532', side * poleX, 0.55, 0, 1.2, 1.3, 1.2, 0.88, ink.kind.rock);
+      ink.cyl(bg, '8c552e/543018', side * poleX, wireY * 0.5 + 0.3, 0, 0.22, 0.30, wireY + 0.6, 8, 0.85, ink.kind.wood);
+      ink.oval(bg, 'f5c847/ba7d1d', side * poleX, wireY + 0.72, 0, 0.32, 0.35, 0.32, 0.75, null, ink.kind.enamel, 7);
+    }
+
+    // Segmented catenary string visibly anchored from left pole top -> sagging gently -> right pole top!
+    const segs = 12;
+    for (let j = 0; j < segs; j++) {
+      const f0 = j / segs, f1 = (j + 1) / segs;
+      const x0 = -poleX + f0 * (poleX * 2);
+      const x1 = -poleX + f1 * (poleX * 2);
+      const y0 = wireY - (1 - Math.pow(f0 * 2 - 1, 2)) * 1.15;
+      const y1 = wireY - (1 - Math.pow(f1 * 2 - 1, 2)) * 1.15;
+      const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
+      const seg = ink.box(bg, '4a3a3e/2a2024', (x0 + x1) * 0.5, (y0 + y1) * 0.5, 0, len, 0.11, 0.11, 0.6, ink.kind.ink);
+      seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+    }
+
     const flagCols = ['df533c/9c222e', '4db3a3/226b76', 'f5c847/ba7d1d', 'f08242/b0481e'];
     for (let f = -9; f <= 9; f++) {
-      const fl = ink.box(bg, flagCols[Math.abs(f) % flagCols.length], f * 1.8, -0.58, 0, 0.95, 1.15, 0.08, 0.65, ink.kind.wax);
+      const tNorm = f / 10;
+      const fx = tNorm * (poleX - 0.7);
+      const sag = -(1 - tNorm * tNorm) * 1.15;
+      const fl = ink.box(bg, flagCols[Math.abs(f) % flagCols.length], fx, wireY + sag - 0.58, 0, 0.95, 1.15, 0.08, 0.65, ink.kind.wax);
       flags.push({ node: fl, phase: f * 0.55 + u * 20 });
     }
   }
@@ -1212,7 +1288,7 @@ export function buildCanyonScenery(ink, track) {
 
   for (let i = 6; i < N; i += 8) {
     const s = track.samples[i];
-    if (s.isBridge) continue;
+    if (s.isBridge || s.isGap || (i >= 118 && i <= 146)) continue;
     const side = (i % 16 === 6) ? 1 : -1;
     const lat = side * (ROAD_HALF_WIDTH + 3.0 + rng() * 2.2);
     const p = s.pos.clone().addScaledVector(s.right, lat);

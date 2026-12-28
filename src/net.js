@@ -444,7 +444,7 @@ export function createMultiplayerClient(callbacks = {}) {
       hostName: playerName,
       mode: mode === 'freedrive' ? 'freedrive' : 'race',
       laps: Math.max(1, Math.min(6, Number(laps) || 3)),
-      mapId: mapId === 'canyon' ? 'canyon' : 'bellview',
+      mapId: (mapId === 'canyon' || mapId === 'frostpine') ? mapId : 'bellview',
       weatherIdx: Number(weatherIdx) || 0,
       maxPlayers: Math.max(2, Math.min(6, Number(maxPlayers) || 6)),
       fillAI: Boolean(fillAI),
@@ -572,7 +572,7 @@ export function createMultiplayerClient(callbacks = {}) {
     const wasPublic = room.isPublic;
     if (mode) room.mode = mode === 'freedrive' ? 'freedrive' : 'race';
     if (typeof laps === 'number') room.laps = Math.max(1, Math.min(6, Math.round(laps)));
-    if (typeof mapId === 'string') room.mapId = mapId === 'canyon' ? 'canyon' : 'bellview';
+    if (typeof mapId === 'string') room.mapId = (mapId === 'canyon' || mapId === 'frostpine') ? mapId : 'bellview';
     if (typeof weatherIdx === 'number') room.weatherIdx = weatherIdx;
     if (typeof fillAI === 'boolean') room.fillAI = fillAI;
     if (typeof isPublic === 'boolean') {

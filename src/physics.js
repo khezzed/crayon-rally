@@ -36,8 +36,13 @@ export function createCarState({ id, name, isPlayer, swatch, tuning, startSample
     activeRampSpinDir: 0,
     justLaunched: false,
     justBarrelLaunched: false,
+    justCliffLaunched: false,
     justLanded: false,
     justBarrelLanded: false,
+    justCliffLanded: false,
+    didCliffJump: false,
+    fellInGap: false,
+    gapRespawnTimer: 0,
     padCooldown: 0,
     padJustHit: false,
     shiftPopTimer: 0,
@@ -164,6 +169,16 @@ export function stepTrafficCar(tc, track, colliders, dt, t) {
   const lookAhead = 12 * tc.dir;
   const targetIdx = ((q.index + lookAhead) % N + N) % N;
   const sAhead = track.samples[targetIdx];
+  // Never let civilian traffic float across an open canyon cliff gap!
+  if (q.isGap || sAhead.isGap) {
+    const safeIdx = ((q.index + tc.dir * 34) % N + N) % N;
+    const safeS = track.samples[safeIdx];
+    tc.pos.copy(safeS.pos).addScaledVector(safeS.right, tc.laneLat);
+    tc.pos.y = safeS.pos.y + tc.laneLat * safeS.right.y;
+    tc.yaw = Math.atan2(safeS.tangent.x * tc.dir, safeS.tangent.z * tc.dir);
+    tc.trackIdx = safeIdx;
+    return;
+  }
   const targetPt = sAhead.pos.clone().addScaledVector(sAhead.right, tc.laneLat);
 
   const dx = targetPt.x - tc.pos.x;
@@ -219,13 +234,37 @@ export function stepCarPhysics(
   car.boostJustFired = 0;
   car.justLaunched = false;
   car.justBarrelLaunched = false;
+  car.justCliffLaunched = false;
   car.justLanded = false;
   car.justBarrelLanded = false;
+  car.justCliffLanded = false;
+  car.fellInGap = false;
   car.padJustHit = false;
   car.padCooldown = Math.max(0, (car.padCooldown || 0) - dt);
   car.shiftPopTimer = Math.max(0, (car.shiftPopTimer || 0) - dt);
   car.hitBump = Math.max(0, car.hitBump - dt * 3.8);
   car.crashShake = Math.max(0, car.crashShake - dt * 3.5);
+
+  if (car.gapRespawnTimer > 0) {
+    car.gapRespawnTimer -= dt;
+    car.vf *= Math.exp(-3.5 * dt);
+    car.vl *= Math.exp(-3.5 * dt);
+    if (car.gapRespawnTimer <= 0) {
+      const targetIdx = typeof track.cliffApproachIdx === 'number'
+        ? track.cliffApproachIdx
+        : (car.trackIdx - 28 + track.samples.length) % track.samples.length;
+      const s = track.samples[targetIdx];
+      car.pos.copy(s.pos);
+      car.yaw = Math.atan2(s.tangent.x, s.tangent.z);
+      car.vf = 26;
+      car.vl = 0;
+      car.airY = 0;
+      car.airVy = 0;
+      car.didCliffJump = false;
+      car.trackIdx = targetIdx;
+    }
+    return;
+  }
 
   const tun = car.tuning || DEFAULT_TUNING;
   const q = track.sampleClosest(car.pos, car.trackIdx);
@@ -485,7 +524,7 @@ export function stepCarPhysics(
     }
   }
 
-  // ---- High-Air Wooden Stunt Ramps & Twisted Barrel-Roll Spin Ramps! ----
+  // ---- World-Space Canyon Cliff Launch Ramps & Valley Chasm Gap Physics! ----
   const baseGroundY = q2.isBridge ? q2.roadY : track.groundHeightAt(car.pos.x, car.pos.z, car.trackIdx);
   const wasOnRamp = car.onRamp;
   const prevRampType = car.activeRampType;
@@ -494,31 +533,38 @@ export function stepCarPhysics(
   let rampPitchTarget = null;
   let rampRollTarget = null;
 
-  if (track.ramps) {
+  if (track.ramps && track.ramps.length > 0) {
     for (let i = 0; i < track.ramps.length; i++) {
       const rp = track.ramps[i];
       const dx = car.pos.x - rp.pos.x;
       const dz = car.pos.z - rp.pos.z;
-      if (dx * dx + dz * dz > 210) continue;
+      const maxR = Math.hypot(rp.width * 0.5, rp.length * 0.5) + 4.5;
+      if (dx * dx + dz * dz > maxR * maxR) continue;
       const along = dx * rp.tangent.x + dz * rp.tangent.z;
       const across = dx * rp.right.x + dz * rp.right.z;
-      if (Math.abs(across) <= rp.width * 0.54 && along >= -rp.length * 0.5 && along <= rp.length * 0.5 + 0.6) {
+      if (Math.abs(across) <= rp.width * 0.52 && along >= -rp.length * 0.5 && along <= rp.length * 0.5 + 0.9) {
         const frac = clamp((along + rp.length * 0.5) / rp.length, 0, 1);
-        const fCurve = Math.pow(frac, 1.32);
+        const fCurve = Math.pow(frac, 1.24);
         const latFrac = clamp((across + rp.width * 0.5) / rp.width, 0, 1);
         const endH = rp.hL + (rp.hR - rp.hL) * latFrac;
         const deckH = fCurve * endH;
-        if (car.airY <= deckH + 0.75) {
+        const rampSurfaceY = (rp.baseY ?? rp.pos.y) + deckH;
+        if (car.pos.y <= rampSurfaceY + 1.55) {
           const forwardDot = fx * rp.tangent.x + fz * rp.tangent.z;
-          car.airY = deckH;
+          car.pos.y = rampSurfaceY;
+          car.airY = Math.max(0.02, rampSurfaceY - baseGroundY);
           car.onRamp = true;
           car.activeRampType = rp.type;
           car.activeRampSpinDir = rp.spinDir || 0;
           const avgH = (rp.hL + rp.hR) * 0.5;
-          const slope = (1.32 * Math.pow(Math.max(0.15, frac), 0.32) * avgH) / rp.length;
-          if (forwardDot > 0.25 && car.vf > 12) {
-            // Big exhilarating arcade launch velocity!
-            car.airVy = Math.max(car.airVy, car.vf * slope * 1.48 + 4.5);
+          const slope = (1.24 * Math.pow(Math.max(0.18, frac), 0.24) * avgH) / rp.length;
+          if (forwardDot > 0.25 && car.vf > 6) {
+            if (rp.type === 'cliff') {
+              // Pure momentum-driven canyon cliff jump: gather speed (~150+ km/h) to clear the valley chasm!
+              car.airVy = clamp(car.vf * slope * 1.18, 0, 18.2);
+            } else {
+              car.airVy = Math.max(car.airVy, car.vf * slope * 1.48 + 4.5);
+            }
           }
           rampPitchTarget = -Math.atan2(slope * rp.length, rp.length) * Math.sign(forwardDot || 1);
           if (rp.type === 'barrel') {
@@ -530,25 +576,32 @@ export function stepCarPhysics(
     }
   }
 
-  if (wasOnRamp && !car.onRamp && car.airVy > 4.0 && car.vf > 18) {
-    car.justLaunched = true;
-    if (prevRampType === 'barrel' && prevRampSpinDir !== 0) {
-      car.justBarrelLaunched = true;
-      car.didBarrelRoll = true;
-      // Launch into a dramatic full 360° (or 720° at extreme speed!) airborne barrel roll!
-      car.airVy = Math.max(car.airVy, 19.5);
-      car.airRollVel = prevRampSpinDir * 6.8;
+  if (wasOnRamp && !car.onRamp) {
+    if (prevRampType === 'cliff' && car.vf > 12) {
+      car.justLaunched = true;
+      car.justCliffLaunched = true;
+      car.didCliffJump = true;
+    } else if (car.airVy > 4.0 && car.vf > 18) {
+      car.justLaunched = true;
+      if (prevRampType === 'barrel' && prevRampSpinDir !== 0) {
+        car.justBarrelLaunched = true;
+        car.didBarrelRoll = true;
+        car.airVy = Math.max(car.airVy, 19.5);
+        car.airRollVel = prevRampSpinDir * 6.8;
+      }
     }
   }
 
-  if (!car.onRamp && (car.airY > 0.01 || car.airVy > 0)) {
-    car.airVy -= 26.5 * dt; // Floatier arcade stunt gravity for huge hang-time!
-    car.airY += car.airVy * dt;
+  // World-space airborne arc (cleanly handles soaring high over deep canyon valley chasms!)
+  const isAirborneNow = !car.onRamp && (car.pos.y > baseGroundY + 0.12 || car.airVy > 0.1);
+  if (isAirborneNow) {
+    car.airVy -= 24.5 * dt;
+    car.pos.y += car.airVy * dt;
 
     if (Math.abs(car.airRollVel) > 0.1) {
       car.airRoll += car.airRollVel * dt;
-      // Smoothly snap upright as the car finishes its 360°/720° barrel roll near landing!
-      const timeToLand = car.airVy < 0 ? Math.max(0.05, car.airY / Math.max(4, -car.airVy)) : 0.9;
+      const curAir = Math.max(0, car.pos.y - baseGroundY);
+      const timeToLand = car.airVy < 0 ? Math.max(0.05, curAir / Math.max(4, -car.airVy)) : 0.9;
       if (timeToLand < 0.28) {
         const nearestTurn = Math.round(car.airRoll / (Math.PI * 2)) * Math.PI * 2;
         car.airRoll = damp(car.airRoll, nearestTurn, 14, dt);
@@ -556,16 +609,31 @@ export function stepCarPhysics(
       }
     }
 
-    if (car.airY <= 0) {
+    if (car.pos.y <= baseGroundY) {
+      car.pos.y = baseGroundY;
       car.airY = 0;
       car.airRoll = 0;
       car.airRollVel = 0;
-      if (car.airVy < -5.8) {
+
+      if (q2.isGap && baseGroundY < q2.roadY - 4.0) {
+        car.fellInGap = true;
+        car.gapRespawnTimer = 0.85;
+        car.vf *= 0.22;
+        car.vl *= 0.2;
+        car.hitBump = 1.0;
+        car.crashShake = 0.85;
+        car.didCliffJump = false;
+      } else if (car.airVy < -5.2) {
         car.justLanded = true;
         car.heave = -0.26;
         car.pitch = 0.11;
         car.crashShake = Math.max(car.crashShake, 0.42);
-        if (car.didBarrelRoll) {
+        if (car.didCliffJump) {
+          car.justCliffLanded = true;
+          car.didCliffJump = false;
+          car.boostTimer = Math.max(car.boostTimer, 1.35);
+          car.boostTier = Math.max(car.boostTier, 2);
+        } else if (car.didBarrelRoll) {
           car.justBarrelLanded = true;
           car.didBarrelRoll = false;
           car.boostTimer = Math.max(car.boostTimer, 1.65);
@@ -576,16 +644,15 @@ export function stepCarPhysics(
         }
       }
       car.didBarrelRoll = false;
+      car.didCliffJump = false;
       car.airVy = 0;
+    } else {
+      car.airY = Math.max(0, car.pos.y - baseGroundY);
     }
   } else if (!car.onRamp) {
+    car.airY = 0;
     car.airRoll = damp(car.airRoll || 0, 0, 14, dt);
     car.airRollVel = 0;
-  }
-
-  if (car.airY > 0.01 || car.onRamp) {
-    car.pos.y = baseGroundY + car.airY;
-  } else {
     car.pos.y = damp(car.pos.y, baseGroundY, 22, dt);
   }
 
@@ -797,10 +864,25 @@ function computeAiControl(car, track, q, raceTime, aiContext) {
 
   const farIdx = (q.index + ai.lookAhead + 18) % N;
   const curvAhead = Math.max(Math.abs(sAhead.curvature), Math.abs(track.samples[farIdx].curvature));
-  const cornerSpeed = clamp(78 - curvAhead * 680, 36, ai.topSpeed);
+  let cornerSpeed = clamp(78 - curvAhead * 680, 36, ai.topSpeed);
 
-  const throttle = car.vf < cornerSpeed ? 1.0 : 0.34;
-  const brake = car.vf > cornerSpeed + 9.0 ? 0.65 : 0;
+  // Full-throttle surge when approaching a Canyon Cliff Gap Launch Ramp so AI clears the valley cleanly!
+  let nearCliff = false;
+  if (track.ramps) {
+    for (const rp of track.ramps) {
+      if (rp.type !== 'cliff') continue;
+      const d2 = (rp.pos.x - car.pos.x) ** 2 + (rp.pos.z - car.pos.z) ** 2;
+      if (d2 < 115 * 115) {
+        nearCliff = true;
+        targetLat = clamp(targetLat, -8.5, 8.5);
+        cornerSpeed = Math.max(cornerSpeed, 74);
+        break;
+      }
+    }
+  }
+
+  const throttle = nearCliff || car.vf < cornerSpeed ? 1.0 : 0.34;
+  const brake = !nearCliff && car.vf > cornerSpeed + 9.0 ? 0.65 : 0;
   const drift = Math.abs(yawErr) > 0.34 && car.vf > 36 && curvAhead > 0.014;
 
   return { throttle, brake, steer, drift };
