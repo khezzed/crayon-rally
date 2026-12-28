@@ -103,36 +103,34 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   const root = ink.group(ink.scene);
   const pickupRoot = ink.group(ink.overlayScene);
 
-  // ---- 1. True WYSIWYG 3D Stationery Power-Up Pickups spread across 3–4 lanes on the 31m Boulevard! ----
+  // ---- 1. True WYSIWYG 3D Stationery Power-Up Pickups — strictly 3 cleanly spaced items per row! ----
   // Every floating pickup shows the EXACT item it grants: Pencil, Paper Airplane, Paperclip, Pink Eraser, or Highlighter!
   const pickups = [];
   const rowZones = [
     { u: 0.075, items: [
-      { lat: -10.8, id: 'plane' },
+      { lat: -10.2, id: 'plane' },
       { lat:   0.0, id: 'pencil' },
-      { lat:  10.8, id: 'shield' },
+      { lat:  10.2, id: 'shield' },
     ] },
     { u: 0.295, items: [
-      { lat: -11.2, id: 'eraser' },
-      { lat:  -3.7, id: 'highlighter' },
-      { lat:   3.7, id: 'pencil' },
-      { lat:  11.2, id: 'plane' },
+      { lat: -10.2, id: 'eraser' },
+      { lat:   0.0, id: 'highlighter' },
+      { lat:  10.2, id: 'pencil' },
     ] },
     { u: 0.500, items: [
-      { lat: -10.8, id: 'highlighter' },
+      { lat: -10.2, id: 'highlighter' },
       { lat:   0.0, id: 'shield' },
-      { lat:  10.8, id: 'eraser' },
+      { lat:  10.2, id: 'plane' },
     ] },
     { u: 0.715, items: [
-      { lat: -11.2, id: 'plane' },
-      { lat:  -3.7, id: 'pencil' },
-      { lat:   3.7, id: 'shield' },
-      { lat:  11.2, id: 'highlighter' },
+      { lat: -10.2, id: 'pencil' },
+      { lat:   0.0, id: 'eraser' },
+      { lat:  10.2, id: 'highlighter' },
     ] },
     { u: 0.895, items: [
-      { lat: -10.8, id: 'eraser' },
+      { lat: -10.2, id: 'shield' },
       { lat:   0.0, id: 'plane' },
-      { lat:  10.8, id: 'pencil' },
+      { lat:  10.2, id: 'eraser' },
     ] },
   ];
 
