@@ -845,12 +845,7 @@ async function boot() {
     }
   }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-    lastTs = now;
-    const t = now * 0.001;
-
+  function stepAndRenderFrame(rawDt, t, runTrailerUpdate = true) {
     pollInput();
 
     // Brief arcade hit-stop freeze on big combat impacts!
@@ -1251,7 +1246,15 @@ async function boot() {
       totalLaps: activeTotalLaps,
     });
 
-    if (trailerDirector) trailerDirector.update(rawDt);
+    if (runTrailerUpdate && trailerDirector) trailerDirector.update(rawDt);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    const t = now * 0.001;
+    stepAndRenderFrame(rawDt, t, true);
   }
 
   let trailerDirector = null;
@@ -1416,6 +1419,10 @@ async function boot() {
         }
       },
     });
+    if (urlParams.get('offline') === '1') {
+      trailerDirector.runOfflineCapture(stepAndRenderFrame, { fps: 60, durationSec: 40.0 });
+      return;
+    }
     trailerDirector.start();
   }
 

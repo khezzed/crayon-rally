@@ -1,7 +1,7 @@
-// Crayon Rally — Autonomous AI-Bot Gameplay Trailer Director & Live Canvas Recorder
-// Triggered via `?trailer=1`: AI bots control ALL racers (including the player's car) from the
-// player's chase-cam perspective across all 3 grand 4x maps, both modes, sharp drifting,
-// opaque cartoony 3-in-a-row 3D stationery power-ups & weapons combat!
+// Crayon Rally — Autonomous AI-Bot Gameplay Trailer Director (Live + Zero-Lag Locked 60 FPS Offline Capture)
+// Triggered via `?trailer=1` (live preview) or `?trailer=1&offline=1` (deterministic locked 60.000 FPS frame-by-frame capture!):
+// AI bots control ALL racers (including the player's car) from the player's chase-cam perspective across all 3 grand 4x maps,
+// both modes, sharp drifting, opaque cartoony 3-in-a-row 3D stationery power-ups & weapons combat!
 import { clamp } from './math.js';
 
 const FONT_DISPLAY = '"Fredoka", "Marker Felt", "Trebuchet MS", sans-serif';
@@ -37,6 +37,7 @@ export function createTrailerDirector({
   let caption = null;
   let titleCard = null;
   let fadeAlpha = 0;
+  let currentMapLoaded = '';
 
   // Hide browser chrome overlays so the trailer frame is 100% pure gameplay!
   document.getElementById('top-toolbar')?.classList.add('hidden');
@@ -48,7 +49,6 @@ export function createTrailerDirector({
     const p = getPlayer();
     if (!p) return;
     p.aiControlled = true;
-    // Scaled lookAhead=10 for 4x-length N=1400 tracks!
     p.ai = { topSpeed, laneOffset: 0, lookAhead: 10 };
   }
 
@@ -69,27 +69,30 @@ export function createTrailerDirector({
     }
   }
 
-  // Pause MediaRecorder cleanly across synchronous 4x map builds so there are ZERO freeze-frames!
   function switchMapClean(mapId) {
     if (recorder && recorder.state === 'recording') {
       try { recorder.pause(); } catch {}
     }
     loadMap(mapId);
+    currentMapLoaded = mapId;
     if (recorder && recorder.state === 'paused') {
       try { recorder.resume(); } catch {}
     }
   }
 
-  // 40-second high-energy cinematic beat choreography (100% live AI-bot gameplay across all 3 4x maps & both modes!)
+  // Exact 40.00-second high-energy cinematic beat choreography (100% live AI-bot gameplay across all 3 4x maps & both modes!)
   const cues = [
-    // BEAT 1 (0.0s): Bellview Town · 3-Lap Race · Opening Title Card + 6-Car Starting Grid Launch!
+    // BEAT 1 (0.0s): Bellview Town · 3-Lap Race · Opening Title Card + 6-Car Rolling Pack Launch!
     {
       at: 0.0,
+      mapSwitch: true,
       fn: () => {
         setCar(0); // Apex GT Fastback
         switchMapClean('bellview');
         setWeather(0); // Golden Afternoon
         startRaceImmediate();
+        // Give the starting grid a lively rolling launch so Frame 0 immediately surges smoothly under the start gantry!
+        for (const c of getCars()) c.vf = 18;
         enableHeroAi(75);
         titleCard = {
           heading: 'CRAYON RALLY',
@@ -126,9 +129,10 @@ export function createTrailerDirector({
     { at: 12.2, fn: () => giveAndFireItem('plane', false) },
     { at: 13.3, fn: () => giveAndFireItem('pencil', false) },
     { at: 14.1, fn: () => giveAndFireItem('highlighter', false) },
-    // BEAT 4 (15.4s): Redrock Canyon · Crimson Sunset · Route-66 Chrome Diner, Old West Saloon & Natural Sandstone Archway!
+    // BEAT 4 (15.4s): Redrock Canyon · Crimson Sunset · Route-66 Chrome Diner, Old West Saloon & Giant Sandstone Archway!
     {
       at: 15.4,
+      mapSwitch: true,
       fn: () => {
         fadeAlpha = 0.90;
         setCar(1); // Group-B Rally Legend
@@ -145,7 +149,7 @@ export function createTrailerDirector({
       at: 20.6,
       fn: () => {
         fadeAlpha = 0.85;
-        packRivalsAroundHero(0.233, 68);
+        packRivalsAroundHero(0.235, 69);
         enableHeroAi(79);
         caption = { title: 'CLIFF-TO-CLIFF VALLEY JUMPS', sub: 'Hit the Boost Pad & Soar Across the Deep Canyon Chasm', t0: 20.6, t1: 25.2 };
       },
@@ -153,6 +157,7 @@ export function createTrailerDirector({
     // BEAT 6 (25.6s): Free Drive Mode · Starlit Night · Dakar Baja Truck Traffic Destruction!
     {
       at: 25.6,
+      mapSwitch: true,
       fn: () => {
         fadeAlpha = 0.90;
         setCar(3); // Dakar Baja Trophy Truck
@@ -170,6 +175,7 @@ export function createTrailerDirector({
     // BEAT 7 (30.8s): Frostpine Village · Exclusive Falling Snow & Dense Bavarian Christmas Village!
     {
       at: 30.8,
+      mapSwitch: true,
       fn: () => {
         fadeAlpha = 0.90;
         setCar(2); // Vintage GP Speedster
@@ -199,15 +205,8 @@ export function createTrailerDirector({
           sub: '3 Grand 4× Maps · 2 Modes · 4 Cars · Online Public & Private Rooms',
           footer: 'Play Free at crayon-rally.vercel.app',
           t0: 36.4,
-          t1: 39.8,
+          t1: 40.0,
         };
-      },
-    },
-    // STOP & UPLOAD RECORDING (39.6s)
-    {
-      at: 39.6,
-      fn: () => {
-        finishRecording();
       },
     },
   ];
@@ -260,8 +259,8 @@ export function createTrailerDirector({
 
     // Opening & Outro Sketchbook Title Cards
     if (titleCard && elapsed >= titleCard.t0 && elapsed <= titleCard.t1) {
-      const fadeIn = clamp((elapsed - titleCard.t0) / 0.45, 0, 1);
-      const fadeOut = clamp((titleCard.t1 - elapsed) / 0.45, 0, 1);
+      const fadeIn = clamp((elapsed - titleCard.t0) / 0.40, 0, 1);
+      const fadeOut = titleCard.t1 >= 39.9 ? 1.0 : clamp((titleCard.t1 - elapsed) / 0.40, 0, 1);
       const a = Math.min(fadeIn, fadeOut);
       rctx.save();
       rctx.globalAlpha = a;
@@ -307,47 +306,85 @@ export function createTrailerDirector({
     } catch { /* ignore */ }
   }
 
+  function canvasToJpegBlob(quality = 0.94) {
+    return new Promise((resolve, reject) => {
+      recCanvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob returned null'))), 'image/jpeg', quality);
+    });
+  }
+
+  // ---- DETERMINISTIC ZERO-LAG LOCKED 60.000 FPS OFFLINE TRAILER RENDERER ----
+  async function runOfflineCapture(stepAndRenderFrame, { fps = 60, durationSec = 40.0 } = {}) {
+    if (running) return;
+    running = true;
+    window.addEventListener('error', e => logRemote(`WINDOW ERROR: ${e.message} @ ${e.filename}:${e.lineno}`));
+    window.addEventListener('unhandledrejection', e => logRemote(`UNHANDLED: ${e.reason}`));
+
+    // 1. Wait for Google Fonts (Fredoka + Patrick Hand) to load cleanly before Frame 0!
+    try {
+      if (document.fonts && document.fonts.ready) {
+        await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]);
+      }
+    } catch { /* ignore */ }
+
+    const totalFrames = Math.round(fps * durationSec);
+    const dt = 1 / fps;
+    logRemote(`Offline Locked-${fps}fps Capture starting (${totalFrames} exact frames = ${durationSec.toFixed(2)}s)...`);
+
+    // 2. Pre-warm GPU shaders & initial Bellview map BEFORE Frame 0 so the start has ZERO lag!
+    cues[0].fn();
+    for (let w = 0; w < 6; w++) {
+      stepAndRenderFrame(0.001, 0.001 * (w + 1), false);
+    }
+    // Re-initialize Beat 1 cleanly for exact Frame 0!
+    nextCue = 0;
+    elapsed = 0;
+    fadeAlpha = 0;
+
+    const tStartWall = performance.now();
+    for (let f = 0; f < totalFrames; f++) {
+      elapsed = f * dt;
+      fadeAlpha = Math.max(0, fadeAlpha - dt * 2.1);
+
+      while (nextCue < cues.length && elapsed >= cues[nextCue].at - 1e-6) {
+        const idx = nextCue;
+        const cue = cues[nextCue++];
+        logRemote(`Cue #${idx} @ f=${f} (t=${elapsed.toFixed(2)}s)`);
+        cue.fn();
+        if (cue.mapSwitch) {
+          // One silent GPU-upload warmup frame (discarded!) so map transitions NEVER hitch or stutter!
+          stepAndRenderFrame(0.0001, elapsed + 10.0, false);
+        }
+      }
+
+      // Exact fixed-timestep 1/60s physics, AI, camera, WebGL2 & HUD render!
+      stepAndRenderFrame(dt, elapsed + 10.0, false);
+      drawSketchOverlay();
+
+      const jpeg = await canvasToJpegBlob(0.94);
+      const res = await fetch('/frame', { method: 'POST', body: jpeg });
+      if (!res.ok) throw new Error(`/frame failed: ${res.status}`);
+
+      if (f > 0 && f % (fps * 4) === 0) {
+        const wallSec = (performance.now() - tStartWall) / 1000;
+        const pct = ((f / totalFrames) * 100).toFixed(0);
+        logRemote(`Rendered ${f}/${totalFrames} frames (${pct}%, video=${elapsed.toFixed(1)}s, wall=${wallSec.toFixed(1)}s)`);
+      }
+    }
+
+    const totalWall = ((performance.now() - tStartWall) / 1000).toFixed(1);
+    logRemote(`All ${totalFrames} frames captured cleanly in ${totalWall}s -> finalizing 60fps MP4...`);
+    await fetch('/trailer-done', { method: 'POST', body: 'DONE' });
+    finished = true;
+    window.__trailerDone = true;
+  }
+
+  // ---- Real-Time Browser Preview Mode (`?trailer=1` without `&offline=1`) ----
   function start() {
     if (running) return;
     running = true;
     window.addEventListener('error', e => logRemote(`WINDOW ERROR: ${e.message} @ ${e.filename}:${e.lineno}`));
     window.addEventListener('unhandledrejection', e => logRemote(`UNHANDLED: ${e.reason}`));
-    logRemote('TrailerDirector started (1280x720 30fps MediaRecorder)');
-
-    const videoStream = recCanvas.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9'
-      : MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
-      ? 'video/webm;codecs=vp8'
-      : 'video/webm';
-
-    recorder = new MediaRecorder(videoStream, { mimeType: mime, videoBitsPerSecond: 7_000_000 });
-    recorder.ondataavailable = e => {
-      if (e.data && e.data.size > 0) chunks.push(e.data);
-    };
-    recorder.onerror = e => {
-      logRemote('MediaRecorder error: ' + (e.error?.message || e.type));
-    };
-    recorder.onstop = async () => {
-      const blob = new Blob(chunks, { type: mime });
-      logRemote(`Uploading WebM blob (${blob.size} bytes)...`);
-      try {
-        await fetch('/save-trailer', { method: 'POST', body: blob });
-        window.__trailerDone = true;
-      } catch (err) {
-        logRemote('Upload error: ' + String(err));
-        window.__trailerError = String(err);
-      }
-    };
-    recorder.start(500);
-  }
-
-  function finishRecording() {
-    if (finished) return;
-    finished = true;
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.stop();
-    }
+    logRemote('TrailerDirector live preview started');
   }
 
   function update(dt) {
@@ -356,26 +393,22 @@ export function createTrailerDirector({
     frameCount++;
     fadeAlpha = Math.max(0, fadeAlpha - dt * 1.9);
 
-    const nowW = performance.now();
-    if (nowW - lastLogWall > 3500) {
-      const fps = (frameCount / ((nowW - lastLogWall) / 1000)).toFixed(1);
-      logRemote(`Progress t=${elapsed.toFixed(1)}s (${fps} fps)`);
-      frameCount = 0;
-      lastLogWall = nowW;
-    }
-
     while (nextCue < cues.length && elapsed >= cues[nextCue].at) {
       const idx = nextCue;
       const cue = cues[nextCue++];
-      logRemote(`Cue #${idx} @ t=${elapsed.toFixed(1)}s`);
       try {
         cue.fn();
       } catch (err) {
         logRemote(`CUE #${idx} ERROR: ${err.stack || err}`);
       }
     }
+    if (elapsed >= 40.0) {
+      // Loop cleanly in live preview mode
+      elapsed = 0;
+      nextCue = 0;
+    }
     drawSketchOverlay();
   }
 
-  return { start, update, get running() { return running; } };
+  return { start, runOfflineCapture, update, get running() { return running; } };
 }
