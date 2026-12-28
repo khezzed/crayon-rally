@@ -70,7 +70,7 @@
       border: 3px solid #423134;
       border-radius: 16px 22px 18px 20px / 20px 16px 22px 18px;
       box-shadow: 6px 7px 0 rgba(66, 49, 52, 0.28), inset 0 0 0 2px rgba(255, 252, 244, 0.6);
-      padding: 12px 16px 11px;
+      padding: 9px 15px 9px;
       text-align: center;
     }
     @media (max-width: 640px) {
@@ -615,15 +615,15 @@
     /* Online Multiplayer Rooms & Lobby Modal */
     .mp-btn {
       width: 100%;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       background: #4e66b8;
       color: #fbf5e7;
       font-family: var(--font-display);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       border: 2.5px solid #423134;
       border-radius: 11px;
-      padding: 7px 12px;
+      padding: 5.5px 12px;
       cursor: pointer;
       box-shadow: 3px 3px 0 #423134;
       transition: transform 0.1s ease, box-shadow 0.1s ease;
@@ -926,7 +926,7 @@
 
   <div id="title-overlay" class="overlay">
     <div class="sketch-card">
-      <div class="badge">Bellview Town · Grand 4-Lane Circuit</div>
+      <div id="title-map-badge" class="badge">Bellview Town · Grand 4-Lane Circuit</div>
       <h1>CRAYON RALLY</h1>
       <p class="subtitle">Combat Street Racing, Jump Ramps &amp; Two-Way City Free Drive</p>
       <div id="input-badge"></div>
@@ -958,8 +958,11 @@
 
       <div id="records-strip"></div>
 
+      <div class="section-label">Circuit Map</div>
+      <div id="map-row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:5px;"></div>
+
       <div class="section-label">Atmosphere &amp; Weather</div>
-      <div id="weather-row" style="display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;margin-bottom:9px;"></div>
+      <div id="weather-row" style="display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;margin-bottom:6px;"></div>
 
       <div class="btn-row">
         <button id="btn-start-race" class="primary-btn">Start 3-Lap Race</button>
@@ -983,7 +986,7 @@
     <div class="sketch-card">
       <div class="badge">Paused</div>
       <h1>CRAYON RALLY</h1>
-      <p class="subtitle">Bellview Town Circuit</p>
+      <p id="pause-map-name" class="subtitle">Bellview Town Circuit</p>
       <div class="btn-row">
         <button id="btn-resume" class="primary-btn">Resume Race</button>
         <button id="btn-pause-restart" class="secondary-btn">Restart</button>
@@ -1112,7 +1115,7 @@
           <div class="set-ctrl"><input id="set-rain-sfx" type="checkbox" checked /></div>
         </div>
         <div class="set-row">
-          <span>Custom / ACE-Step 1.5 Track</span>
+          <span>Custom Music Track</span>
           <div class="set-ctrl">
             <span id="music-track-name" class="set-val" style="min-width:auto;font-size:10.5px;">Procedural Groove</span>
             <button id="btn-load-music" class="pill-btn" style="padding:3px 8px;font-size:10.5px;">Load Audio…</button>
@@ -1188,11 +1191,28 @@
             <input id="mp-room-name" class="mp-text-input" type="text" maxlength="26" placeholder="Bellview Drift Club" />
           </div>
           <div class="set-row">
+            <label for="mp-create-map">Circuit Map</label>
+            <div class="set-ctrl"><select id="mp-create-map"></select></div>
+          </div>
+          <div class="set-row">
             <label for="mp-create-mode">Game Mode</label>
             <div class="set-ctrl">
               <select id="mp-create-mode">
-                <option value="race">3-Lap Race</option>
+                <option value="race">Circuit Race</option>
                 <option value="freedrive">Free City Drive</option>
+              </select>
+            </div>
+          </div>
+          <div id="mp-create-laps-row" class="set-row">
+            <label for="mp-create-laps">Number of Laps</label>
+            <div class="set-ctrl">
+              <select id="mp-create-laps">
+                <option value="1">1 Lap</option>
+                <option value="2">2 Laps</option>
+                <option value="3" selected>3 Laps</option>
+                <option value="4">4 Laps</option>
+                <option value="5">5 Laps</option>
+                <option value="6">6 Laps</option>
               </select>
             </div>
           </div>
@@ -1277,11 +1297,28 @@
       <div id="mp-lobby-host-panel" class="set-group">
         <div class="set-group-title">Host Room Controls</div>
         <div class="set-row">
+          <label for="mp-lobby-map">Circuit Map</label>
+          <div class="set-ctrl"><select id="mp-lobby-map"></select></div>
+        </div>
+        <div class="set-row">
           <label for="mp-lobby-mode">Mode</label>
           <div class="set-ctrl">
             <select id="mp-lobby-mode">
-              <option value="race">3-Lap Race</option>
+              <option value="race">Circuit Race</option>
               <option value="freedrive">Free City Drive</option>
+            </select>
+          </div>
+        </div>
+        <div id="mp-lobby-laps-row" class="set-row">
+          <label for="mp-lobby-laps">Number of Laps</label>
+          <div class="set-ctrl">
+            <select id="mp-lobby-laps">
+              <option value="1">1 Lap</option>
+              <option value="2">2 Laps</option>
+              <option value="3" selected>3 Laps</option>
+              <option value="4">4 Laps</option>
+              <option value="5">5 Laps</option>
+              <option value="6">6 Laps</option>
             </select>
           </div>
         </div>
@@ -1306,6 +1343,6 @@
 
   <div id="error-box" class="hidden"></div>
 
-  <script type="module" src="./src/main.js?v=10"></script>
+  <script type="module" src="./src/main.js?v=12"></script>
 </body>
 </html>

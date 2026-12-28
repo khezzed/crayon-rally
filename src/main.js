@@ -7,6 +7,8 @@ import { v, sin, cos, clamp } from './math.js';
 import { createInkEngine } from './ink.js';
 import { buildTrack } from './track.js';
 import { buildCity } from './city.js';
+import { buildCanyonTrack, buildCanyonScenery } from './canyon.js';
+import { getMapById } from './maps.js';
 import { buildCar, CAR_PRESETS, TRAFFIC_PRESETS } from './car.js';
 import {
   createCarState,
@@ -48,8 +50,9 @@ async function boot() {
   let ghostData = loadGhostLap();
 
   const ink = await createInkEngine(glCanvas);
-  const track = buildTrack(ink);
-  const city = buildCity(ink, track);
+  let selectedMapId = 'bellview';
+  let track = buildTrack(ink);
+  let city = buildCity(ink, track);
   const audio = createAudioEngine();
   const hud = createHud(hudCanvas, track);
   const vfx = createVfxSystem(ink);
@@ -62,6 +65,7 @@ async function boot() {
   let selectedCarIdx = 0;
   let selectedWeatherIdx = 0;
   let currentWeather = WEATHER_PRESETS[0];
+  let activeTotalLaps = TOTAL_LAPS;
   let freeDrive = false;
   let mode = 'title'; // 'title' | 'countdown' | 'racing' | 'paused' | 'finished'
   let countdownTimer = 0;
@@ -124,7 +128,30 @@ async function boot() {
     }
   }
 
-  const weapons = createWeaponSystem(ink, track, audio, dust.spawnBurst, vfx, triggerFlash, handleCombatEvent);
+  let weapons = createWeaponSystem(ink, track, audio, dust.spawnBurst, vfx, triggerFlash, handleCombatEvent);
+
+  function loadMap(mapId, force = false) {
+    const targetId = mapId === 'canyon' ? 'canyon' : 'bellview';
+    if (!force && selectedMapId === targetId) return;
+    selectedMapId = targetId;
+
+    if (weapons?.dispose) weapons.dispose();
+    if (city?.dispose) city.dispose();
+    if (track?.dispose) track.dispose();
+
+    if (targetId === 'canyon') {
+      track = buildCanyonTrack(ink);
+      city = buildCanyonScenery(ink, track);
+    } else {
+      track = buildTrack(ink);
+      city = buildCity(ink, track);
+    }
+    weapons = createWeaponSystem(ink, track, audio, dust.spawnBurst, vfx, triggerFlash, handleCombatEvent);
+    hud.setTrack(track);
+    ui.syncMapUI(targetId);
+    rebuildGrid();
+    applyWeather(selectedWeatherIdx);
+  }
 
   function applyWeather(idx) {
     const nextIdx = idx === null ? selectedWeatherIdx + 1 : idx;
@@ -380,6 +407,9 @@ async function boot() {
     if (!fromMultiplayer) {
       mpActive = false;
       mpMatchConfig = null;
+      activeTotalLaps = TOTAL_LAPS;
+    } else {
+      activeTotalLaps = clamp(Math.round(mpMatchConfig?.laps || TOTAL_LAPS), 1, 6);
     }
     freeDrive = isFreeDrive;
     mode = isFreeDrive ? 'racing' : 'countdown';
@@ -389,8 +419,9 @@ async function boot() {
     mpUi?.hideAll();
     ui.showSessionUI();
 
+    const mapInfo = getMapById(selectedMapId);
     if (freeDrive) {
-      showBanner(mpActive ? 'ONLINE FREE DRIVE!' : 'BELLVIEW TOWN!', '#4db3a3', 1.35);
+      showBanner(mpActive ? `ONLINE · ${mapInfo.name.toUpperCase()}!` : `${mapInfo.name.toUpperCase()}!`, '#4db3a3', 1.35);
     } else {
       countdownTimer = 3.2;
       lastBeepStep = 4;
@@ -506,6 +537,7 @@ async function boot() {
       selectedCarIdx = idx;
       rebuildGrid();
     },
+    onSelectMap: mapId => loadMap(mapId),
     onSelectWeather: idx => applyWeather(idx),
     onStartSession: isFree => startSession(isFree, false),
     onTogglePause: togglePause,
@@ -529,6 +561,7 @@ async function boot() {
     onStartMatch: payload => {
       mpActive = true;
       mpMatchConfig = payload;
+      if (payload.mapId && payload.mapId !== selectedMapId) loadMap(payload.mapId);
       if (typeof payload.weatherIdx === 'number') applyWeather(payload.weatherIdx);
       startSession(payload.mode === 'freedrive', true);
     },
@@ -573,6 +606,7 @@ async function boot() {
   const mpUi = createMultiplayerUi({
     net,
     getSelectedCarIdx: () => selectedCarIdx,
+    getSelectedMapId: () => selectedMapId,
     getSelectedWeatherIdx: () => selectedWeatherIdx,
     onSelectCar: idx => {
       selectedCarIdx = idx;
@@ -580,6 +614,7 @@ async function boot() {
       document.querySelectorAll('.ride-btn').forEach((b, j) => b.classList.toggle('active', j === idx));
       if (mode === 'title') rebuildGrid();
     },
+    onSelectMap: mapId => loadMap(mapId),
     onSelectWeather: idx => applyWeather(idx),
     onEnterLobby: () => {
       document.getElementById('title-overlay')?.classList.add('hidden');
@@ -864,6 +899,7 @@ async function boot() {
         traps: weapons.traps,
         playerProgress: player ? player.raceProgress : 0,
         freeDrive,
+        totalLaps: activeTotalLaps,
       };
 
       const subDt = simDt * 0.5;
@@ -1113,7 +1149,7 @@ async function boot() {
           if (player.lap > prevLap) {
             prevLap = player.lap;
             audio.playLap();
-            showBanner(player.lap === TOTAL_LAPS ? 'FINAL LAP!' : `LAP ${player.lap}!`, '#df533c', 1.3);
+            showBanner(player.lap === activeTotalLaps ? 'FINAL LAP!' : `LAP ${player.lap}!`, '#df533c', 1.3);
           }
         }
 
@@ -1187,12 +1223,14 @@ async function boot() {
       comboTimer,
       pbLap: records.bestLap,
       showRivalMarkers: settings.rivalMarkers,
+      totalLaps: activeTotalLaps,
     });
   }
 
   window.__crayonRally = {
     startRace: () => startSession(false),
     startFreeDrive: () => startSession(true),
+    setMap: mapId => loadMap(mapId),
     setWeather: idx => applyWeather(idx),
     setCar: idx => { selectedCarIdx = idx; ui.updateCarStatsUI(idx); rebuildGrid(); },
     setInputMode: (m, id) => ui.setInputMode(m, id),

@@ -2,7 +2,7 @@
 // Smarter Pickup/Trap-Aware AI with Light Rubber-Banding, Destructible Props & Two-Way Civilian Traffic!
 import { v, sin, cos, clamp, damp, wrapAngle } from './math.js';
 import { WHEEL_RADIUS } from './car.js';
-import { isInCanal, CORRIDOR_LIMIT } from './track.js';
+import { CORRIDOR_LIMIT } from './track.js';
 
 export const TOTAL_LAPS = 3;
 
@@ -473,7 +473,7 @@ export function stepCarPhysics(
       }
     }
 
-    if (isInCanal(car.pos.x, car.pos.z, 1.8)) {
+    if (track.isInWater && track.isInWater(car.pos.x, car.pos.z, 1.8)) {
       const toRoad = v().subVectors(q3.center, car.pos);
       toRoad.y = 0;
       toRoad.divideScalar(toRoad.length() || 1);
@@ -623,7 +623,8 @@ export function stepCarPhysics(
   const rumble = car.airY > 0.15 ? 0 : (car.onCurb ? 0.05 : car.offRoad ? 0.045 : car.onSidewalk ? 0.035 : 0.005) * Math.sin(raceTime * 44 + car.id * 2) * speedRatio;
   car.heave = damp(car.heave, rumble, 16, dt);
 
-  // ---- Strict 6-Sector Ordered Lap Checkpoints (Race Mode) ----
+  // ---- Strict 6-Sector Ordered Lap Checkpoints (Race Mode, supports 1-6 Laps!) ----
+  const targetLaps = clamp(Math.round(aiContext?.totalLaps || TOTAL_LAPS), 1, 6);
   car.prevU = car.u;
   car.u = q2.u;
 
@@ -641,7 +642,7 @@ export function stepCarPhysics(
       car.lapStartTime = raceTime;
       car.checkpointMask = 0;
 
-      if (car.lap >= TOTAL_LAPS) {
+      if (car.lap >= targetLaps) {
         car.finished = true;
         car.finishTime = raceTime;
       } else {
@@ -651,7 +652,7 @@ export function stepCarPhysics(
   }
 
   const uAdjusted = car.lap === 1 && car.checkpointMask === 0 && car.u > 0.85 ? car.u - 1.0 : car.u;
-  car.raceProgress = (car.finished ? TOTAL_LAPS + 1 : car.lap - 1) + uAdjusted;
+  car.raceProgress = (car.finished ? targetLaps + 1 : car.lap - 1) + uAdjusted;
 }
 
 function resolveCarVsBuildings(car, colliders, isTraffic, fx = 0, fz = 1, rx = -1, rz = 0) {

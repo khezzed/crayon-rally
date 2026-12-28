@@ -121,6 +121,8 @@ export function createMultiplayerClient(callbacks = {}) {
       hostId: selfId,
       hostName: playerName,
       mode: room.mode,
+      laps: room.laps,
+      mapId: room.mapId,
       weatherIdx: room.weatherIdx,
       players: room.roster.length,
       maxPlayers: room.maxPlayers,
@@ -140,6 +142,8 @@ export function createMultiplayerClient(callbacks = {}) {
         hostId: selfId,
         hostName: playerName,
         mode: room.mode,
+        laps: room.laps,
+        mapId: room.mapId,
         weatherIdx: room.weatherIdx,
         maxPlayers: room.maxPlayers,
         fillAI: room.fillAI,
@@ -188,6 +192,8 @@ export function createMultiplayerClient(callbacks = {}) {
         room.hostId = data.hostId;
         room.hostName = data.hostName;
         room.mode = data.mode || 'race';
+        room.laps = Math.max(1, Math.min(6, Number(data.laps) || 3));
+        room.mapId = data.mapId || 'bellview';
         room.weatherIdx = typeof data.weatherIdx === 'number' ? data.weatherIdx : 0;
         room.maxPlayers = data.maxPlayers || 6;
         room.fillAI = data.fillAI !== false;
@@ -267,6 +273,8 @@ export function createMultiplayerClient(callbacks = {}) {
     if (sub === 'start') {
       room.status = 'racing';
       room.mode = data.mode || room.mode;
+      room.laps = Math.max(1, Math.min(6, Number(data.laps) || room.laps || 3));
+      room.mapId = data.mapId || room.mapId || 'bellview';
       room.weatherIdx = typeof data.weatherIdx === 'number' ? data.weatherIdx : room.weatherIdx;
       room.fillAI = data.fillAI !== false;
       if (Array.isArray(data.roster)) room.roster = data.roster;
@@ -420,7 +428,7 @@ export function createMultiplayerClient(callbacks = {}) {
     }
   }
 
-  async function createRoom({ name, isPublic = true, mode = 'race', weatherIdx = 0, maxPlayers = 6, fillAI = true, carIdx = 0 }) {
+  async function createRoom({ name, isPublic = true, mode = 'race', laps = 3, mapId = 'bellview', weatherIdx = 0, maxPlayers = 6, fillAI = true, carIdx = 0 }) {
     const conn = await ensureConnected();
     if (!conn.ok) return conn;
     leaveRoom(false);
@@ -435,6 +443,8 @@ export function createMultiplayerClient(callbacks = {}) {
       hostId: selfId,
       hostName: playerName,
       mode: mode === 'freedrive' ? 'freedrive' : 'race',
+      laps: Math.max(1, Math.min(6, Number(laps) || 3)),
+      mapId: mapId === 'canyon' ? 'canyon' : 'bellview',
       weatherIdx: Number(weatherIdx) || 0,
       maxPlayers: Math.max(2, Math.min(6, Number(maxPlayers) || 6)),
       fillAI: Boolean(fillAI),
@@ -497,6 +507,8 @@ export function createMultiplayerClient(callbacks = {}) {
       hostId: null,
       hostName: '',
       mode: 'race',
+      laps: 3,
+      mapId: 'bellview',
       weatherIdx: 0,
       maxPlayers: 6,
       fillAI: true,
@@ -555,10 +567,12 @@ export function createMultiplayerClient(callbacks = {}) {
     }
   }
 
-  function updateHostSettings({ mode, weatherIdx, fillAI, isPublic }) {
+  function updateHostSettings({ mode, laps, mapId, weatherIdx, fillAI, isPublic }) {
     if (!room || !room.isHost) return;
     const wasPublic = room.isPublic;
     if (mode) room.mode = mode === 'freedrive' ? 'freedrive' : 'race';
+    if (typeof laps === 'number') room.laps = Math.max(1, Math.min(6, Math.round(laps)));
+    if (typeof mapId === 'string') room.mapId = mapId === 'canyon' ? 'canyon' : 'bellview';
     if (typeof weatherIdx === 'number') room.weatherIdx = weatherIdx;
     if (typeof fillAI === 'boolean') room.fillAI = fillAI;
     if (typeof isPublic === 'boolean') {
@@ -579,6 +593,8 @@ export function createMultiplayerClient(callbacks = {}) {
     const payload = {
       code: room.code,
       mode: room.mode,
+      laps: room.laps,
+      mapId: room.mapId,
       weatherIdx: room.weatherIdx,
       fillAI: room.fillAI,
       roster: room.roster.map((p, idx) => ({ ...p, slot: idx })),

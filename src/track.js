@@ -954,7 +954,12 @@ export function buildTrack(ink) {
     // Handled natively at infinity in pencil.frag ray-based sky atmosphere & painted crayon clouds
   }
 
+  function dispose() {
+    ink.scene.remove(worldGroup);
+  }
+
   return {
+    id: 'bellview',
     name: 'Bellview Town',
     samples,
     totalLen,
@@ -969,8 +974,10 @@ export function buildTrack(ink) {
     groundHeightAt,
     townElevation,
     getDistrictName,
+    isInWater: isInCanal,
     animate,
     setAtmosphere,
     minimapPoints,
+    dispose,
   };
 }

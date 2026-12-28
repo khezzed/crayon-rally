@@ -22,22 +22,28 @@ export function ordinal(n) {
   return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
 }
 
-export function createHud(canvas, track) {
+export function createHud(canvas, initialTrack) {
   const ctx = canvas.getContext('2d');
+  let track = initialTrack;
   let W = window.innerWidth;
   let H = window.innerHeight;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   const comicStamps = [];
 
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const p of track.minimapPoints) {
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-    if (p.z < minZ) minZ = p.z;
-    if (p.z > maxZ) maxZ = p.z;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, span = 1;
+  function setTrack(nextTrack) {
+    track = nextTrack;
+    minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+    for (const p of track.minimapPoints) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    span = Math.max(maxX - minX, maxZ - minZ) || 1;
   }
-  const span = Math.max(maxX - minX, maxZ - minZ) || 1;
+  setTrack(initialTrack);
 
   function resize(w, h) {
     W = w;
@@ -594,7 +600,7 @@ export function createHud(canvas, track) {
     ctx.restore();
   }
 
-  function drawRaceStats(player, rank, totalCars, raceTime, freeDrive, weatherBadge, wrecks = 0, pbLap = null) {
+  function drawRaceStats(player, rank, totalCars, raceTime, freeDrive, weatherBadge, wrecks = 0, pbLap = null, totalLaps = TOTAL_LAPS) {
     const pad = 16;
     const w = freeDrive ? 246 : 256;
     const h = 102;
@@ -612,7 +618,7 @@ export function createHud(canvas, track) {
       ctx.font = `700 18px ${FONT_DISPLAY}`;
       ctx.fillStyle = '#382a2d';
       ctx.textAlign = 'right';
-      ctx.fillText(`LAP ${Math.min(player.lap, TOTAL_LAPS)}/${TOTAL_LAPS}`, pad + w - 16, pad + 33);
+      ctx.fillText(`LAP ${Math.min(player.lap, totalLaps)}/${totalLaps}`, pad + w - 16, pad + 33);
       ctx.textAlign = 'left';
     } else {
       ctx.font = `700 18px ${FONT_DISPLAY}`;
@@ -901,6 +907,7 @@ export function createHud(canvas, track) {
     comboTimer = 0,
     pbLap = null,
     showRivalMarkers = true,
+    totalLaps = TOTAL_LAPS,
   }) {
     ctx.clearRect(0, 0, W, H);
     if (weather && weather.rainIntensity > 0) {
@@ -918,7 +925,7 @@ export function createHud(canvas, track) {
     const boostFactor = turboActive ? 1.15 : player.boostTimer > 0 ? 1.0 : 0;
     drawSpeedLines(Math.max(speedFactor, boostFactor), t, turboActive);
 
-    drawRaceStats(player, rank, cars.length, raceTime, freeDrive, weather ? weather.name : 'Afternoon', wrecks, pbLap);
+    drawRaceStats(player, rank, cars.length, raceTime, freeDrive, weather ? weather.name : 'Afternoon', wrecks, pbLap, totalLaps);
     drawWreckCombo(freeDrive, wreckScore, comboCount, comboTimer);
     const itemVisible = drawItemBox(player, prompts || {}, t);
     drawActivePowerupMeter(player, t, itemVisible);
@@ -930,5 +937,5 @@ export function createHud(canvas, track) {
   }
 
   resize(window.innerWidth, window.innerHeight);
-  return { resize, render, spawnComicStamp, clearStamps, formatTime, ordinal };
+  return { resize, setTrack, render, spawnComicStamp, clearStamps, formatTime, ordinal };
 }

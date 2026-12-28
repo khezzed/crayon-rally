@@ -189,7 +189,7 @@ export function createAudioEngine() {
     startMusicLoop();
   }
 
-  async function loadMusicUrl(url, label = 'ACE-Step 1.5 Track') {
+  async function loadMusicUrl(url, label = 'Custom Track') {
     init();
     if (!ctx) return false;
     try {

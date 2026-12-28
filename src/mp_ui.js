@@ -1,13 +1,16 @@
 // Crayon Rally — Sketchbook Multiplayer Hub & Public/Private Room Lobby Controller
 import { CAR_PRESETS } from './car.js';
 import { WEATHER_PRESETS } from './weather.js';
+import { MAPS, getMapById } from './maps.js';
 import { sanitizeRoomCode } from './net.js';
 
 export function createMultiplayerUi({
   net,
   getSelectedCarIdx,
+  getSelectedMapId,
   getSelectedWeatherIdx,
   onSelectCar,
+  onSelectMap,
   onSelectWeather,
   onEnterLobby,
   onLeaveLobby,
@@ -28,7 +31,10 @@ export function createMultiplayerUi({
   const btnVisPublic = document.getElementById('mp-vis-public');
   const btnVisPrivate = document.getElementById('mp-vis-private');
   const roomNameInput = document.getElementById('mp-room-name');
+  const mapSelect = document.getElementById('mp-create-map');
   const modeSelect = document.getElementById('mp-create-mode');
+  const createLapsRow = document.getElementById('mp-create-laps-row');
+  const lapsSelect = document.getElementById('mp-create-laps');
   const weatherSelect = document.getElementById('mp-create-weather');
   const maxPlayersSelect = document.getElementById('mp-create-max');
   const fillAiCheck = document.getElementById('mp-create-ai');
@@ -50,7 +56,10 @@ export function createMultiplayerUi({
   const lobbyCarRow = document.getElementById('mp-lobby-cars');
   const lobbyHostPanel = document.getElementById('mp-lobby-host-panel');
   const lobbyGuestNote = document.getElementById('mp-lobby-guest-note');
+  const lobbyMapSel = document.getElementById('mp-lobby-map');
   const lobbyModeSel = document.getElementById('mp-lobby-mode');
+  const lobbyLapsRow = document.getElementById('mp-lobby-laps-row');
+  const lobbyLapsSel = document.getElementById('mp-lobby-laps');
   const lobbyWeatherSel = document.getElementById('mp-lobby-weather');
   const lobbyVisToggle = document.getElementById('mp-lobby-vis-toggle');
   const btnLobbyStart = document.getElementById('mp-lobby-start');
@@ -58,6 +67,19 @@ export function createMultiplayerUi({
 
   let createIsPublic = true;
   let activeTab = 'create';
+
+  // Populate map dropdowns
+  MAPS.forEach(mp => {
+    const o1 = document.createElement('option');
+    o1.value = mp.id;
+    o1.textContent = mp.name;
+    mapSelect?.appendChild(o1);
+
+    const o2 = document.createElement('option');
+    o2.value = mp.id;
+    o2.textContent = mp.name;
+    lobbyMapSel?.appendChild(o2);
+  });
 
   // Populate weather dropdowns
   WEATHER_PRESETS.forEach((wp, idx) => {
@@ -124,7 +146,9 @@ export function createMultiplayerUi({
 
   async function openHub(initialTab = 'create', prefillCode = '') {
     if (nameInput) nameInput.value = net.playerName;
+    if (mapSelect && getSelectedMapId) mapSelect.value = getSelectedMapId();
     if (weatherSelect) weatherSelect.value = String(getSelectedWeatherIdx());
+    if (createLapsRow) createLapsRow.classList.toggle('hidden', modeSelect?.value === 'freedrive');
     if (prefillCode && joinCodeInput) joinCodeInput.value = sanitizeRoomCode(prefillCode);
     setError('');
     syncCreateVisibilityUI();
@@ -156,6 +180,9 @@ export function createMultiplayerUi({
     publicListEl.innerHTML = '';
     for (const r of list) {
       const wp = WEATHER_PRESETS[r.weatherIdx] || WEATHER_PRESETS[0];
+      const mp = getMapById(r.mapId);
+      const laps = Math.max(1, Math.min(6, Number(r.laps) || 3));
+      const modeLbl = r.mode === 'freedrive' ? 'Free Drive' : `${laps}-Lap Race`;
       const row = document.createElement('div');
       row.className = 'mp-room-row';
       const isFull = (r.players || 1) >= (r.maxPlayers || 6);
@@ -164,7 +191,7 @@ export function createMultiplayerUi({
         <div class="mp-room-info">
           <div class="mp-room-name">${escapeHtml(r.name || `Room ${r.code}`)}</div>
           <div class="mp-room-meta">
-            Host: ${escapeHtml(r.hostName || 'Racer')} · ${r.mode === 'freedrive' ? 'Free Drive' : '3-Lap Race'} · ${escapeHtml(wp.name)} · ${r.players || 1}/${r.maxPlayers || 6}
+            ${escapeHtml(mp.shortName)} · ${modeLbl} · ${escapeHtml(wp.name)} · ${r.players || 1}/${r.maxPlayers || 6}
           </div>
         </div>
         <button class="secondary-btn mp-join-row-btn" ${isFull ? 'disabled' : ''}>
@@ -210,26 +237,36 @@ export function createMultiplayerUi({
     }
 
     const isHost = room.isHost;
+    const laps = Math.max(1, Math.min(6, Number(room.laps) || 3));
+    const mp = getMapById(room.mapId);
+    const modeLbl = room.mode === 'freedrive' ? 'Free Drive' : `${laps}-Lap Race`;
+
     lobbyHostPanel?.classList.toggle('hidden', !isHost);
     lobbyGuestNote?.classList.toggle('hidden', isHost);
 
     if (isHost) {
+      if (lobbyMapSel) lobbyMapSel.value = mp.id;
       if (lobbyModeSel) lobbyModeSel.value = room.mode;
+      if (lobbyLapsSel) lobbyLapsSel.value = String(laps);
+      if (lobbyLapsRow) lobbyLapsRow.classList.toggle('hidden', room.mode === 'freedrive');
       if (lobbyWeatherSel) lobbyWeatherSel.value = String(room.weatherIdx);
       if (lobbyVisToggle) {
         lobbyVisToggle.textContent = room.isPublic ? 'Switch to Private' : 'Switch to Public';
       }
       if (btnLobbyStart) {
-        btnLobbyStart.textContent = room.mode === 'freedrive' ? 'Start Free Drive' : 'Start 3-Lap Race';
+        btnLobbyStart.textContent = room.mode === 'freedrive' ? 'Start Free Drive' : `Start ${laps}-Lap Race`;
       }
     } else if (lobbyGuestNote) {
       const wp = WEATHER_PRESETS[room.weatherIdx] || WEATHER_PRESETS[0];
       lobbyGuestNote.textContent =
         room.status === 'racing'
           ? 'Match in progress — syncing onto the track...'
-          : `Waiting for ${room.hostName || 'host'} to start (${room.mode === 'freedrive' ? 'Free Drive' : '3-Lap Race'} · ${wp.name})...`;
+          : `Waiting for ${room.hostName || 'host'} to start (${mp.shortName} · ${modeLbl} · ${wp.name})...`;
     }
 
+    if (typeof onSelectMap === 'function' && getSelectedMapId && getSelectedMapId() !== mp.id) {
+      onSelectMap(mp.id);
+    }
     onSelectWeather(room.weatherIdx);
   }
 
@@ -242,7 +279,9 @@ export function createMultiplayerUi({
     const res = await net.createRoom({
       name: roomNameInput?.value || `${cleanName}'s Room`,
       isPublic: createIsPublic,
+      mapId: mapSelect?.value || 'bellview',
       mode: modeSelect?.value || 'race',
+      laps: parseInt(lapsSelect?.value || '3', 10),
       weatherIdx: parseInt(weatherSelect?.value || '0', 10),
       maxPlayers: parseInt(maxPlayersSelect?.value || '6', 10),
       fillAI: fillAiCheck ? fillAiCheck.checked : true,
@@ -324,8 +363,18 @@ export function createMultiplayerUi({
     setTimeout(() => { btnCopyLink.textContent = 'Copy Invite Link'; }, 1600);
   });
 
+  modeSelect?.addEventListener('change', () => {
+    if (createLapsRow) createLapsRow.classList.toggle('hidden', modeSelect.value === 'freedrive');
+  });
+
+  lobbyMapSel?.addEventListener('change', () => {
+    net.updateHostSettings({ mapId: lobbyMapSel.value });
+  });
   lobbyModeSel?.addEventListener('change', () => {
     net.updateHostSettings({ mode: lobbyModeSel.value });
+  });
+  lobbyLapsSel?.addEventListener('change', () => {
+    net.updateHostSettings({ laps: parseInt(lobbyLapsSel.value, 10) });
   });
   lobbyWeatherSel?.addEventListener('change', () => {
     net.updateHostSettings({ weatherIdx: parseInt(lobbyWeatherSel.value, 10) });

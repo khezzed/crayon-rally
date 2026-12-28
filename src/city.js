@@ -48,11 +48,12 @@ const FLOWER_COLS = ['df533c/9c222e', 'f5c847/ba7d1d', 'e88ca5/ad4b6c', 'f6eedb/
 export function buildCity(ink, track) {
   const rng = makeRng(994513);
 
+  const cityRoot = ink.group(ink.scene);
   const GRID = 4;
   const GRID_MIN = -340;
   const GRID_SPAN = 680;
   const chunks = [];
-  for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(ink.scene));
+  for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(cityRoot));
 
   function getChunk(x, z) {
     const gx = clamp(Math.floor(((x - GRID_MIN) / GRID_SPAN) * GRID), 0, GRID - 1);
@@ -921,7 +922,7 @@ export function buildCity(ink, track) {
 
     // Grand Start/Finish Timber & Stone Archway (with physical colliders on its 2 side stone piers!)
     const s0 = track.samples[0];
-    const gantry = ink.group(ink.scene);
+    const gantry = ink.group(cityRoot);
     gantry.position.copy(s0.pos);
     const gYaw = Math.atan2(s0.tangent.x, s0.tangent.z);
     gantry.rotation.y = gYaw;
@@ -1179,7 +1180,7 @@ export function buildCity(ink, track) {
 
     for (const bi of [16, 38, 265, 298, 330]) {
       const s = samplesAt(track, bi);
-      const bg = ink.group(ink.scene);
+      const bg = ink.group(cityRoot);
       bg.position.copy(s.pos);
       bg.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
       const wireY = 10.8;
@@ -1196,7 +1197,7 @@ export function buildCity(ink, track) {
   // ---- 5. DESTRUCTIBLE ROADSIDE PROPS (Market Fruit Crates, Cones, Picket Fences & Cafe Umbrellas!) ----
   // Smash right through them on wide drifts or off-road lines for flying crayon chunks & Free Drive combo score!
   const props = [];
-  const propRoot = ink.group(ink.scene);
+  const propRoot = ink.group(cityRoot);
   {
     const N = track.samples.length;
     const propTypes = ['crates', 'cones', 'cafe', 'fence'];
@@ -1337,6 +1338,10 @@ export function buildCity(ink, track) {
     }
   }
 
+  function dispose() {
+    ink.scene.remove(cityRoot);
+  }
+
   return {
     buildingCount: streetBuildingCount + infillCount + 1,
     streetBuildingCount,
@@ -1347,6 +1352,7 @@ export function buildCity(ink, track) {
     stepProps,
     resetProps,
     animate,
+    dispose,
   };
 }
 

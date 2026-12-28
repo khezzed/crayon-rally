@@ -1089,5 +1089,11 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
     }
   }
 
-  return { useItem, step, resetAll, pickups, traps };
+  function dispose() {
+    resetAll();
+    ink.scene.remove(root);
+    ink.scene.remove(pickupRoot);
+  }
+
+  return { useItem, step, resetAll, dispose, pickups, traps };
 }

@@ -1,6 +1,7 @@
 // UI, Title Stat Bars, Records/Medals, Settings Modal & Adaptive Keyboard/Controller/Touch Prompts
 import { CAR_PRESETS } from './car.js';
 import { WEATHER_PRESETS } from './weather.js';
+import { MAPS } from './maps.js';
 import { DEFAULT_SETTINGS, saveSettings, qualityToScale } from './settings.js';
 import { getMedalForRaceTime } from './records.js';
 import { formatTime, ordinal } from './hud.js';
@@ -16,6 +17,7 @@ export function createUiController({
   getFreeDrive,
   getWeather,
   onSelectCar,
+  onSelectMap,
   onSelectWeather,
   onStartSession,
   onTogglePause,
@@ -337,6 +339,28 @@ export function createUiController({
     swatchRow.appendChild(btn);
   });
 
+  const mapRow = document.getElementById('map-row');
+  MAPS.forEach((mp, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'swatch-btn map-btn' + (idx === 0 ? ' active' : '');
+    btn.dataset.mapId = mp.id;
+    btn.innerHTML = `<span class="dot" style="background:${mp.swatch}"></span>${mp.shortName}`;
+    btn.addEventListener('click', () => {
+      btn.blur();
+      if (typeof onSelectMap === 'function') onSelectMap(mp.id);
+    });
+    mapRow?.appendChild(btn);
+  });
+
+  function syncMapUI(mapId) {
+    const mp = MAPS.find(m => m.id === mapId) || MAPS[0];
+    document.querySelectorAll('.map-btn').forEach(b => b.classList.toggle('active', b.dataset.mapId === mp.id));
+    const badge = document.getElementById('title-map-badge');
+    if (badge) badge.textContent = mp.badge;
+    const pauseSub = document.getElementById('pause-map-name');
+    if (pauseSub) pauseSub.textContent = mp.badge;
+  }
+
   const weatherRow = document.getElementById('weather-row');
   WEATHER_PRESETS.forEach((wp, idx) => {
     const btn = document.createElement('button');
@@ -513,6 +537,7 @@ export function createUiController({
     showFinish,
     updateCarStatsUI,
     updateRecordsStrip,
+    syncMapUI,
     get inputMode() { return inputMode; },
     get padType() { return padType; },
     isCoarseTouch,

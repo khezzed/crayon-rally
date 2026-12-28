@@ -1,0 +1,1332 @@
+// Redrock Canyon — Desert Mesa Highway & Turquoise Oasis Circuit (~1,690m)
+// A dramatic second world for Crayon Rally featuring:
+// - Full 31m 4-lane desert highway (exact ROAD_HALF_WIDTH = 15.5, SIDEWALK_OUTER = 20.5, CORRIDOR_LIMIT = 28.5)
+// - Giant sculpted natural red sandstone arches spanning over the highway
+// - Monument Valley layered sandstone mesas & Balloon Fiesta hot air balloons on the horizon
+// - Shimmering Turquoise Desert Oasis Lagoon with palm trees, wooden canyon trestle bridge & canoes
+// - Retro Route-66 Diner, Vintage Gas Station, Adobe Outposts, Spinning Windmills, Saguaro Cacti & 55+ smashable desert props!
+import { T, pi, tau, sin, cos, v, lerp, sm, clamp, makeRng } from './math.js';
+import { ROAD_HALF_WIDTH, CURB_WIDTH, SIDEWALK_OUTER, BARRIER_LIMIT, CORRIDOR_LIMIT } from './track.js';
+
+const CANYON_WATER_Y = 0.55;
+
+// Distinct flowing figure-like desert canyon loop with mesa climb, rattlesnake S-curves & oasis bridge!
+const CANYON_CONTROL_POINTS = [
+  [-195, 3.0, 96],    // 0: Canyon Start / Archway Straight (heading -Z north!)
+  [-195, 3.4, -74],   // 1: Twin Arch High-Speed Straight (with Stunt Jump + Spin Ramp!)
+  [-168, 7.2, -184],  // 2: Red Mesa Ascent sweeping right
+  [-64, 11.4, -226],  // 3: Mesa Overlook Ridge (panoramic valley crest!)
+  [54, 12.2, -206],   // 4: Eagle Spire Plateau
+  [162, 8.6, -158],   // 5: Canyon Gorge Descent
+  [222, 5.2, -62],    // 6: Rattlesnake S-Bend North entry
+  [142, 4.0, 8],      // 7: Rattlesnake Inner Canyon Apex (sharp drift!)
+  [218, 3.2, 92],     // 8: Route-66 Diner Sweeper
+  [184, 2.8, 196],    // 9: Oasis Hairpin entry
+  [88, 3.2, 232],     // 10: Palm Embankment straight
+  [-12, 7.2, 206],    // 11: Red-Iron Canyon Trestle Bridge over Oasis Lagoon!
+  [-108, 4.6, 228],   // 12: Cactus Flats Drift Bend
+  [-192, 3.8, 198],   // 13: Final Sandstone Hairpin!
+];
+
+export function isInOasis(x, z, margin = 0) {
+  const inLagoon =
+    x >= -34 - margin &&
+    x <= 108 + margin &&
+    z >= 108 - margin &&
+    z <= 166 + margin;
+  const inChannel =
+    x >= -30 - margin &&
+    x <= 8 + margin &&
+    z >= 148 - margin &&
+    z <= 278 + margin;
+  return inLagoon || inChannel;
+}
+
+function oasisSignedDist(x, z) {
+  const dx1 = Math.max(-34 - x, 0, x - 108);
+  const dz1 = Math.max(108 - z, 0, z - 166);
+  const d1 = Math.hypot(dx1, dz1);
+  const dx2 = Math.max(-30 - x, 0, x - 8);
+  const dz2 = Math.max(148 - z, 0, z - 278);
+  return Math.min(Math.hypot(dx2, dz2), d1);
+}
+
+// Flat-topped Monument Valley mesa & spire elevation profile along azimuth `a`!
+function mesaProfile(a, seed = 0) {
+  const wave1 = sin(a * 4.0 + 0.5 + seed);
+  const wave2 = sin(a * 7.0 - 1.2 + seed * 1.4);
+  const wave3 = sin(a * 13.0 + 2.1 - seed * 0.7);
+  // Quantize into stepped flat-top table mesas + occasional sharp sandstone spires!
+  const raw = 0.5 + 0.30 * wave1 + 0.14 * wave2 + 0.06 * wave3;
+  const plateau = Math.floor(raw * 4.2) / 4.2 + clamp((raw * 4.2 - Math.floor(raw * 4.2)) * 3.4, 0, 1) * (1 / 4.2);
+  const spire = Math.pow(Math.max(0, sin(a * 11.0 + 0.8 + seed)), 10.0) * 0.42;
+  return clamp(plateau * 0.82 + spire, 0.12, 1.08);
+}
+
+// Build 360° Panoramic Terraced Red-Sandstone Mesas, Buttes & Monument Valley Spires!
+function buildCanyonPanorama(ink, worldGroup) {
+  const mtnGroup = ink.group(worldGroup);
+
+  // Layer A: Near Redrock Terraced Rim Cliffs (burnt sienna & warm terracotta)
+  {
+    const segs = 156;
+    const xyz = [], uv = [], ix = [];
+    const id = ink.allocId();
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const a = f * tau;
+      const ca = cos(a), sa = sin(a);
+      const h = mesaProfile(a, 0.65);
+      const peakH = 18 + h * 44;
+      const rNear = 316 + 12 * sin(a * 9.0 + 0.4);
+      const rTop = 342 + 10 * cos(a * 7.0 - 0.5);
+      const rBack = 382;
+
+      xyz.push(ca * rNear, -3.5, sa * rNear);
+      xyz.push(ca * (rNear + 11), peakH * 0.55, sa * (rNear + 11));
+      xyz.push(ca * rTop, peakH, sa * rTop);
+      xyz.push(ca * rBack, peakH * 0.88, sa * rBack);
+
+      uv.push(f * 36, 0, f * 36, 0.45, f * 36, 1.0, f * 36, 1.35);
+      if (i < segs) {
+        const b = i * 4;
+        for (let r = 0; r < 3; r++) {
+          ix.push(b + r, b + r + 1, b + r + 4);
+          ix.push(b + r + 1, b + r + 5, b + r + 4);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    ink.paint(g, 'd16a45/8a3426', mtnGroup, 0.72, ink.kind.rock, id);
+  }
+
+  // Layer B: Distant Monument Valley Sandstone Mesas & Spires (sunlit coral-ochre & dusty mauve cliffs)
+  {
+    const segs = 180;
+    const xyz = [], uv = [], ix = [];
+    const id = ink.allocId();
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const a = f * tau;
+      const ca = cos(a), sa = sin(a);
+      const h = mesaProfile(a, 2.45);
+      const peakH = 44 + h * 76;
+      const rBase = 398 + 14 * sin(a * 8.0);
+      const rShoulder = 426 + 12 * cos(a * 11.0);
+      const rPeak = 456;
+      const rBack = 500;
+
+      xyz.push(ca * rBase, 2.0, sa * rBase);
+      xyz.push(ca * rShoulder, peakH * 0.62, sa * rShoulder);
+      xyz.push(ca * rPeak, peakH, sa * rPeak);
+      xyz.push(ca * rBack, peakH * 0.94, sa * rBack);
+
+      uv.push(f * 44, 0, f * 44, 0.55, f * 44, 1.0, f * 44, 1.4);
+      if (i < segs) {
+        const b = i * 4;
+        for (let r = 0; r < 3; r++) {
+          ix.push(b + r, b + r + 1, b + r + 4);
+          ix.push(b + r + 1, b + r + 5, b + r + 4);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    ink.paint(g, 'e08d63/8c4f4b', mtnGroup, 0.60, ink.kind.rock, id);
+  }
+
+  // Sunlit ochre sandstone cap-rock strata along the tops of tall distant mesas!
+  {
+    const segs = 180;
+    const xyz = [], uv = [], ix = [];
+    const capId = ink.allocId();
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const a = f * tau;
+      const ca = cos(a), sa = sin(a);
+      const h = mesaProfile(a, 2.45);
+      const peakH = 44 + h * 76;
+      const capBase = Math.max(peakH - 11, peakH * 0.84);
+      xyz.push(ca * 442, capBase, sa * 442);
+      xyz.push(ca * 455, peakH + 0.6, sa * 455);
+      uv.push(f * 36, 0, f * 36, 1);
+      if (i < segs) {
+        const b = i * 2;
+        ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    ink.paint(g, 'f2c98d/bd7f4c', mtnGroup, 0.50, ink.kind.stone, capId);
+  }
+
+  ink.join(mtnGroup, true);
+}
+
+export function buildCanyonTrack(ink) {
+  const ctrl = CANYON_CONTROL_POINTS.map(([x, y, z]) => v(x, y, z));
+  const curve = new T.CatmullRomCurve3(ctrl, true, 'centripetal', 0.48);
+
+  const N = 500;
+  const samples = [];
+  for (let i = 0; i < N; i++) {
+    const u = i / N;
+    const pos = curve.getPointAt(u);
+    const tangent = curve.getTangentAt(u).normalize();
+    const right = v().crossVectors(v(0, 1, 0), tangent).normalize();
+    const up = v().crossVectors(right, tangent).normalize();
+    samples.push({ u, pos, tangent, right, up, s: 0, curvature: 0, bank: 0, isBridge: false });
+  }
+
+  let totalLen = 0;
+  for (let i = 0; i < N; i++) {
+    const prev = samples[(i - 1 + N) % N];
+    const curr = samples[i];
+    const next = samples[(i + 1) % N];
+    if (i > 0) totalLen += prev.pos.distanceTo(curr.pos);
+
+    const dT = v().subVectors(next.tangent, prev.tangent);
+    curr.curvature = dT.dot(curr.right) / Math.max(0.01, prev.pos.distanceTo(next.pos));
+    curr.isBridge = curr.pos.x > -42 && curr.pos.x < 18 && curr.pos.z > 175 && curr.pos.z < 235;
+  }
+  totalLen += samples[N - 1].pos.distanceTo(samples[0].pos);
+
+  for (let pass = 0; pass < 5; pass++) {
+    const tmp = samples.map((s, i) => {
+      const a = samples[(i - 1 + N) % N].curvature;
+      const b = s.curvature;
+      const c = samples[(i + 1) % N].curvature;
+      return (a + 2 * b + c) * 0.25;
+    });
+    for (let i = 0; i < N; i++) samples[i].curvature = tmp[i];
+  }
+
+  let acc = 0;
+  for (let i = 0; i < N; i++) {
+    if (i > 0) acc += samples[i - 1].pos.distanceTo(samples[i].pos);
+    samples[i].s = acc;
+    const bank = samples[i].isBridge ? 0 : clamp(samples[i].curvature * 4.0, -0.10, 0.10);
+    samples[i].bank = bank;
+    const cb = cos(bank), sb = sin(bank);
+    const r0 = samples[i].right.clone();
+    const u0 = samples[i].up.clone();
+    samples[i].right.copy(r0).multiplyScalar(cb).addScaledVector(u0, -sb).normalize();
+    samples[i].up.copy(u0).multiplyScalar(cb).addScaledVector(r0, sb).normalize();
+  }
+
+  function sampleClosest(pos, hintIdx = -1) {
+    let bestI = 0;
+    let bestD2 = Infinity;
+
+    if (hintIdx >= 0) {
+      const win = 36;
+      for (let off = -win; off <= win; off++) {
+        const idx = (hintIdx + off + N) % N;
+        const p = samples[idx].pos;
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestI = idx; }
+      }
+      if (bestD2 > 60 * 60) hintIdx = -1;
+    }
+
+    if (hintIdx < 0) {
+      for (let i = 0; i < N; i++) {
+        const p = samples[i].pos;
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestI = idx_or(i); }
+      }
+    }
+
+    const s0 = samples[bestI];
+    const sNext = samples[(bestI + 1) % N];
+    const sPrev = samples[(bestI - 1 + N) % N];
+
+    const rel = v().subVectors(pos, s0.pos);
+    let seg = v().subVectors(sNext.pos, s0.pos);
+    let segLen2 = seg.lengthSq();
+    let frac = rel.dot(seg) / Math.max(1e-5, segLen2);
+    let a = s0, b = sNext;
+
+    if (frac < 0) {
+      seg = v().subVectors(s0.pos, sPrev.pos);
+      segLen2 = seg.lengthSq();
+      frac = 1 + rel.dot(seg) / Math.max(1e-5, segLen2);
+      a = sPrev;
+      b = s0;
+    }
+    frac = clamp(frac, 0, 1);
+
+    const center = v().lerpVectors(a.pos, b.pos, frac);
+    const tangent = v().lerpVectors(a.tangent, b.tangent, frac).normalize();
+    const right = v().lerpVectors(a.right, b.right, frac).normalize();
+    const up = v().lerpVectors(a.up, b.up, frac).normalize();
+
+    const diff = v().subVectors(pos, center);
+    const lateral = diff.dot(right);
+    const roadY = center.y + lateral * right.y;
+    const u = ((a.u + (1 / N) * frac) % 1 + 1) % 1;
+
+    return {
+      index: bestI,
+      u,
+      center,
+      tangent,
+      right,
+      up,
+      lateral,
+      absLateral: Math.abs(lateral),
+      roadY,
+      curvature: lerp(a.curvature, b.curvature, frac),
+      isBridge: a.isBridge || b.isBridge,
+    };
+  }
+
+  function idx_or(i) { return i; }
+
+  function townElevation(x, z) {
+    const north = clamp((-z + 60) / 300, 0, 1);
+    const mesa = Math.pow(north, 1.3) * 8.6;
+    const undul = 0.65 * sin(x * 0.015) * cos(z * 0.015);
+    return 2.6 + mesa + undul;
+  }
+
+  function groundHeightAt(x, z) {
+    const cDist = oasisSignedDist(x, z);
+    const q = sampleClosest(v(x, 0, z));
+    let baseY = townElevation(x, z);
+
+    if (!q.isBridge && q.absLateral < 35) {
+      const t = sm(14, 35, q.absLateral);
+      baseY = lerp(q.roadY - 0.14, baseY, t);
+    }
+
+    if (cDist < 12) {
+      const cut = 1 - sm(0, 12, cDist);
+      baseY = lerp(baseY, -1.25, cut);
+    }
+
+    const r = Math.hypot(x, z);
+    if (r > 268) {
+      const rim = sm(268, 340, r);
+      const a = Math.atan2(z, x);
+      const ridge = 14 + 28 * mesaProfile(a, 0.65);
+      baseY += rim * ridge;
+    }
+
+    return baseY;
+  }
+
+  function getDistrictName(u) {
+    if (u < 0.14 || u >= 0.92) return 'Twin Arch Highway';
+    if (u < 0.34) return 'Red Mesa Overlook';
+    if (u < 0.54) return 'Rattlesnake Gorge';
+    if (u < 0.72) return 'Route-66 Diner Strip';
+    if (u < 0.84) return 'Turquoise Oasis Bridge';
+    return 'Cactus Flats';
+  }
+
+  const worldGroup = ink.group(ink.scene);
+
+  // ---- 1. Multi-Biome Desert Terrain (Terracotta Sand, Golden Ochre, Pale Sandstone Flats & Oasis Grass!) ----
+  {
+    const size = 760;
+    const segs = 124;
+    const g = new T.PlaneGeometry(size, size, segs, segs);
+    g.rotateX(-pi / 2);
+    const pos = g.attributes.position;
+    const vCount = pos.count;
+    const tintArr = new Float32Array(vCount * 3);
+    const toneArr = new Float32Array(vCount * 3);
+
+    const colSand  = new T.Color('#e8ab72'), tonSand  = new T.Color('#b0673a'); // Warm desert terracotta sand
+    const colOchre = new T.Color('#ecc37e'), tonOchre = new T.Color('#b88342'); // Sunlit golden mesa earth
+    const colFlat  = new T.Color('#f0dec0'), tonFlat  = new T.Color('#bfa684'); // Dusty ivory sandstone flats
+    const colRed   = new T.Color('#d6764f'), tonRed   = new T.Color('#943f29'); // Burnt redrock canyon floor
+    const colOasis = new T.Color('#84b862'), tonOasis = new T.Color('#477838'); // Lush turquoise-oasis palm grass!
+    const tmpC = new T.Color(), tmpT = new T.Color();
+
+    for (let i = 0; i < vCount; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, groundHeightAt(x, z));
+
+      const q = sampleClosest(v(x, 0, z));
+      const oDist = oasisSignedDist(x, z);
+      const n1 = sin(x * 0.017 + 0.5) * cos(z * 0.015 - 0.8) + 0.45 * sin((x - z) * 0.029);
+      const n2 = cos(x * 0.022 - 1.3) * sin(z * 0.021 + 0.9);
+      const r = Math.hypot(x, z);
+
+      tmpC.copy(colSand);
+      tmpT.copy(tonSand);
+
+      // Sunlit golden ochre dunes & canyon terraces
+      const ochreW = sm(-0.1, 0.55, n1);
+      tmpC.lerp(colOchre, ochreW * 0.78);
+      tmpT.lerp(tonOchre, ochreW * 0.78);
+
+      // Burnt redrock canyon floor patches & outer mesa foothills
+      const redW = clamp(sm(0.18, 0.72, n2) * 0.75 + sm(225, 295, r) * 0.72, 0, 1);
+      tmpC.lerp(colRed, redW * 0.82);
+      tmpT.lerp(tonRed, redW * 0.82);
+
+      // Pale dusty sandstone stone aprons near Route-66 diner & roadside pullouts
+      const apronW = (1 - sm(18, 36, q.absLateral)) * sm(-0.2, 0.4, sin(x * 0.024 + z * 0.019));
+      tmpC.lerp(colFlat, apronW * 0.75);
+      tmpT.lerp(tonFlat, apronW * 0.75);
+
+      // Lush emerald grass hugging the Turquoise Oasis Lagoon!
+      const oasisW = 1 - sm(3, 36, oDist);
+      tmpC.lerp(colOasis, oasisW * 0.92);
+      tmpT.lerp(tonOasis, oasisW * 0.92);
+
+      tintArr[i * 3] = tmpC.r; tintArr[i * 3 + 1] = tmpC.g; tintArr[i * 3 + 2] = tmpC.b;
+      toneArr[i * 3] = tmpT.r; toneArr[i * 3 + 1] = tmpT.g; toneArr[i * 3 + 2] = tmpT.b;
+    }
+    g.computeVertexNormals();
+    ink.paintBiome(g, tintArr, toneArr, worldGroup, 0.0, ink.kind.ground);
+  }
+
+  function makeStripGeo(innerLat, outerLat, yOffset, uScale = 0.075, skipBridge = false, onlyBridge = false) {
+    const xyz = [], uv = [], ix = [];
+    for (let i = 0; i <= N; i++) {
+      const s = samples[i % N];
+      const dist = i === N ? totalLen : s.s;
+      const pL = s.pos.clone().addScaledVector(s.right, innerLat).addScaledVector(s.up, yOffset);
+      const pR = s.pos.clone().addScaledVector(s.right, outerLat).addScaledVector(s.up, yOffset);
+      xyz.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+      uv.push(0, dist * uScale, Math.abs(outerLat - innerLat) * uScale, dist * uScale);
+      if (i < N) {
+        const isB = samples[i].isBridge || samples[(i + 1) % N].isBridge;
+        if ((skipBridge && isB) || (onlyBridge && !isB)) continue;
+        const base = i * 2;
+        ix.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ---- 2. 31m 4-Lane Desert Highway Asphalt, Terracotta Shoulders & Canyon Curbs ----
+  ink.paint(makeStripGeo(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, 0.04, 0.06), '7d726c/4d4340', worldGroup, 0.52, ink.kind.asphalt);
+
+  // Dusty sandstone shoulder aprons alongside the highway
+  const sideId = ink.allocId();
+  ink.paint(makeStripGeo(-(SIDEWALK_OUTER + 1.0), -(ROAD_HALF_WIDTH + CURB_WIDTH), 0.14, 0.12, true, false), 'ecd8b5/b89c74', worldGroup, 0.65, ink.kind.stone, sideId);
+  ink.paint(makeStripGeo(ROAD_HALF_WIDTH + CURB_WIDTH, SIDEWALK_OUTER + 1.0, 0.14, 0.12, true, false), 'ecd8b5/b89c74', worldGroup, 0.65, ink.kind.stone, sideId);
+
+  // Terracotta & sunlit ochre canyon rumble curbs
+  const curbGroup = ink.group(worldGroup);
+  for (const side of [-1, 1]) {
+    const inner = side < 0 ? -(ROAD_HALF_WIDTH + CURB_WIDTH) : ROAD_HALF_WIDTH;
+    const outer = side < 0 ? -ROAD_HALF_WIDTH : ROAD_HALF_WIDTH + CURB_WIDTH;
+    for (let i = 0; i < N; i += 2) {
+      const s0 = samples[i];
+      const s1 = samples[(i + 2) % N];
+      if (s0.isBridge && s1.isBridge) continue;
+      const onApex = Math.abs(s0.curvature) > 0.009;
+      const col = onApex
+        ? Math.floor(i / 2) % 2 === 0 ? 'df5a3a/962520' : 'f7eed8/c9ba9e'
+        : 'd6ab7d/9c6f46';
+      const xyz = [
+        ...s0.pos.clone().addScaledVector(s0.right, inner).addScaledVector(s0.up, 0.14).toArray(),
+        ...s0.pos.clone().addScaledVector(s0.right, outer).addScaledVector(s0.up, 0.14).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, inner).addScaledVector(s1.up, 0.14).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, outer).addScaledVector(s1.up, 0.14).toArray(),
+      ];
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      g.computeVertexNormals();
+      ink.paint(g, col, curbGroup, 0.55, ink.kind.stone);
+    }
+  }
+  ink.join(curbGroup, true);
+
+  // Highway Double-Yellow Centerlines & 4-Lane White Dashes + Checkered Finish Line
+  const markGroup = ink.group(worldGroup);
+  for (let i = 0; i < N; i += 4) {
+    const s0 = samples[i];
+    const s1 = samples[(i + 2) % N];
+    for (const off of [-0.42, 0.42]) {
+      const g = new T.BufferGeometry();
+      const xyz = [
+        ...s0.pos.clone().addScaledVector(s0.right, off - 0.14).addScaledVector(s0.up, 0.075).toArray(),
+        ...s0.pos.clone().addScaledVector(s0.right, off + 0.14).addScaledVector(s0.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, off - 0.14).addScaledVector(s1.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, off + 0.14).addScaledVector(s1.up, 0.075).toArray(),
+      ];
+      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      g.computeVertexNormals();
+      ink.paint(g, 'f5c847/ba7d1d', markGroup, 0.25, ink.kind.wax);
+    }
+  }
+  for (let i = 0; i < N; i += 6) {
+    const s0 = samples[i];
+    const s1 = samples[(i + 2) % N];
+    for (const laneX of [-7.75, 7.75]) {
+      const g = new T.BufferGeometry();
+      const xyz = [
+        ...s0.pos.clone().addScaledVector(s0.right, laneX - 0.16).addScaledVector(s0.up, 0.075).toArray(),
+        ...s0.pos.clone().addScaledVector(s0.right, laneX + 0.16).addScaledVector(s0.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, laneX - 0.16).addScaledVector(s1.up, 0.075).toArray(),
+        ...s1.pos.clone().addScaledVector(s1.right, laneX + 0.16).addScaledVector(s1.up, 0.075).toArray(),
+      ];
+      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      g.computeVertexNormals();
+      ink.paint(g, 'f6eedb/cfc2a8', markGroup, 0.22, ink.kind.porcelain);
+    }
+  }
+  // Checkered Start/Finish Line
+  {
+    const sf = samples[0];
+    const yaw = Math.atan2(sf.tangent.x, sf.tangent.z);
+    const sfG = ink.group(markGroup, sf.pos.x, sf.pos.y + 0.09, sf.pos.z);
+    sfG.rotation.y = yaw;
+    const cols = 16;
+    const tileW = (ROAD_HALF_WIDTH * 2) / cols;
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < cols; c++) {
+        const isDark = (r + c) % 2 === 0;
+        const x = -ROAD_HALF_WIDTH + (c + 0.5) * tileW;
+        const z = (r - 0.5) * 1.65;
+        ink.box(sfG, isDark ? '3c2f33/241b1e' : 'f8f0dc/d4c6ab', x, 0, z, tileW, 0.03, 1.65, 0.35, ink.kind.porcelain);
+      }
+    }
+  }
+  ink.join(markGroup, true);
+
+  // ---- 3. Painted Chalk Boost Pads (5 High-Speed Canyon Zones!) ----
+  const boostPads = [];
+  {
+    const padRoot = ink.group(worldGroup);
+    const padSpecs = [
+      { u: 0.165, lat: -5.5 },
+      { u: 0.335, lat: 6.2 },
+      { u: 0.525, lat: -5.2 },
+      { u: 0.725, lat: 4.5 },
+      { u: 0.905, lat: 0.0 },
+    ];
+    for (const ps of padSpecs) {
+      const idx = Math.floor(ps.u * N) % N;
+      const s = samples[idx];
+      const pos = s.pos.clone().addScaledVector(s.right, ps.lat);
+      pos.y = s.pos.y + ps.lat * s.right.y + 0.09;
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+      const pg = ink.group(padRoot, pos.x, pos.y, pos.z);
+      pg.rotation.y = yaw;
+      ink.box(pg, '47d4be/227d80', 0, 0, 0, 5.8, 0.05, 11.2, 0.72, ink.kind.enamel);
+      ink.box(pg, '2c2228/1a1418', 0, -0.01, 0, 6.2, 0.04, 11.6, 0.45, ink.kind.ink);
+      for (const cz of [-3.3, 0, 3.3]) {
+        const lBar = ink.box(pg, 'ffe855/e08b26', -1.05, 0.045, cz, 2.55, 0.04, 0.95, 0.65, ink.kind.enamel);
+        lBar.rotation.y = -0.58;
+        const rBar = ink.box(pg, 'ffe855/e08b26', 1.05, 0.045, cz, 2.55, 0.04, 0.95, 0.65, ink.kind.enamel);
+        rBar.rotation.y = 0.58;
+      }
+      boostPads.push({ pos: pos.clone(), tangent: s.tangent.clone(), right: s.right.clone(), halfW: 3.2, halfL: 6.0 });
+    }
+    ink.join(padRoot, true);
+  }
+
+  // ---- 4. Desert Timber Stunt Jump Ramp & Two Corkscrew Barrel-Roll Spin Ramps! ----
+  const ramps = [];
+  {
+    const rampRoot = ink.group(worldGroup);
+    const rampSpecs = [
+      { u: 0.068, lat: 7.4, length: 17.5, width: 9.2, height: 4.35, launchVy: 23.5, type: 'jump', spinDir: 0 },
+      { u: 0.068, lat: -7.4, length: 18.0, width: 8.6, height: 4.55, launchVy: 24.5, type: 'barrel', spinDir: 1 },
+      { u: 0.615, lat: -7.2, length: 18.0, width: 8.6, height: 4.55, launchVy: 24.5, type: 'barrel', spinDir: -1 },
+    ];
+    for (const rs of rampSpecs) {
+      const idx = Math.floor(rs.u * N) % N;
+      const s = samples[idx];
+      const pos = s.pos.clone().addScaledVector(s.right, rs.lat);
+      pos.y = s.pos.y + rs.lat * s.right.y + 0.04;
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+      const rg = ink.group(rampRoot, pos.x, pos.y, pos.z);
+      rg.rotation.y = yaw;
+
+      const hw = rs.width * 0.5;
+      const hl = rs.length * 0.5;
+      const h = rs.height;
+      const segs = 10;
+      const isBarrel = rs.type === 'barrel';
+      const spinDir = rs.spinDir || 1;
+      const twistH = isBarrel ? 2.55 : 0;
+
+      const surfY = (f, sideX) => {
+        const curveY = h * Math.pow(f, 1.38);
+        if (!isBarrel) return curveY;
+        const twistFactor = Math.pow(f, 1.25);
+        const sideNorm = sideX / hw;
+        const bank = Math.max(0, sideNorm * spinDir) * twistH * twistFactor;
+        const drop = Math.max(0, -sideNorm * spinDir) * 0.55 * twistFactor;
+        return Math.max(0.06, curveY + bank - drop);
+      };
+
+      const deckPos = [], deckUv = [], deckIx = [];
+      for (let i = 0; i <= segs; i++) {
+        const f = i / segs;
+        const z = -hl + f * rs.length;
+        deckPos.push(-hw, surfY(f, -hw), z, hw, surfY(f, hw), z);
+        deckUv.push(0, f * 3, 1, f * 3);
+        if (i < segs) {
+          const b = i * 2;
+          deckIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        }
+      }
+      const deckGeo = new T.BufferGeometry();
+      deckGeo.setAttribute('position', new T.Float32BufferAttribute(deckPos, 3));
+      deckGeo.setAttribute('uv', new T.Float32BufferAttribute(deckUv, 2));
+      deckGeo.setIndex(deckIx);
+      deckGeo.computeVertexNormals();
+      ink.paint(deckGeo, isBarrel ? '45b5a6/1e6e78' : 'd68c49/8c4f20', rg, 0.92, isBarrel ? ink.kind.wax : ink.kind.wood);
+
+      for (const side of [-1, 1]) {
+        const sx = side * hw;
+        const sPos = [], sUv = [], sIx = [];
+        for (let i = 0; i <= segs; i++) {
+          const f = i / segs;
+          const z = -hl + f * rs.length;
+          sPos.push(sx, 0, z, sx, surfY(f, sx), z);
+          sUv.push(f * 3, 0, f * 3, 1);
+          if (i < segs) {
+            const b = i * 2;
+            if (side < 0) sIx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+            else sIx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+          }
+        }
+        const sGeo = new T.BufferGeometry();
+        sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3));
+        sGeo.setAttribute('uv', new T.Float32BufferAttribute(sUv, 2));
+        sGeo.setIndex(sIx);
+        sGeo.computeVertexNormals();
+        ink.paint(sGeo, isBarrel ? '2c5f73/1a3847' : '99582c/5e3116', rg, 0.85, ink.kind.wood);
+      }
+
+      const backYLeft = surfY(1, -hw);
+      const backYRight = surfY(1, hw);
+      const backGeo = new T.BufferGeometry();
+      backGeo.setAttribute('position', new T.Float32BufferAttribute([
+        -hw, 0, hl, hw, 0, hl, hw, backYRight, hl, -hw, backYLeft, hl,
+      ], 3));
+      backGeo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      backGeo.setIndex([0, 1, 2, 0, 2, 3]);
+      backGeo.computeVertexNormals();
+      ink.paint(backGeo, isBarrel ? '2c5f73/1a3847' : '99582c/5e3116', rg, 0.85, ink.kind.wood);
+
+      for (let st = 0; st < 5; st++) {
+        const f = 0.14 + st * 0.19;
+        const sz = -hl + f * rs.length;
+        const yL = surfY(f, -hw), yR = surfY(f, hw);
+        const yMid = (yL + yR) * 0.5 + 0.08;
+        const slope = Math.atan2(surfY(Math.min(1, f + 0.05), 0) - surfY(Math.max(0, f - 0.05), 0), rs.length * 0.1);
+        const rollA = Math.atan2(yR - yL, rs.width);
+        const stripe = ink.box(
+          rg,
+          isBarrel ? (st % 2 === 0 ? 'ffe855/e08b26' : 'f8f0dc/cfc2a8') : (st % 2 === 0 ? 'ffe855/e08b26' : 'df533c/9c222e'),
+          0, yMid, sz, rs.width - 0.45, 0.10, 1.0, 0.65, ink.kind.enamel
+        );
+        stripe.rotation.x = -slope;
+        stripe.rotation.z = rollA;
+      }
+
+      ramps.push({
+        pos: pos.clone(),
+        tangent: s.tangent.clone(),
+        right: s.right.clone(),
+        halfW: hw + 0.55,
+        halfL: hl,
+        height: h,
+        launchVy: rs.launchVy,
+        type: rs.type,
+        spinDir,
+      });
+    }
+    ink.join(rampRoot, true);
+  }
+
+  // ---- 5. Red-Iron & Timber Canyon Trestle Bridge over the Turquoise Oasis! ----
+  {
+    const bridgeGroup = ink.group(worldGroup);
+    ink.paint(makeStripGeo(-(ROAD_HALF_WIDTH + 1.2), ROAD_HALF_WIDTH + 1.2, -0.58, 0.08, false, true), '9c5c34/5c3219', bridgeGroup, 0.8, ink.kind.wood);
+
+    for (let i = 0; i < N; i++) {
+      const s = samples[i];
+      if (!s.isBridge) continue;
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+      for (const side of [-1, 1]) {
+        const railPos = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 0.85));
+        const b = ink.box(bridgeGroup, 'c74c36/7d221c', railPos.x, railPos.y + 0.72, railPos.z, 0.52, 1.45, 3.6, 0.85, ink.kind.wax);
+        b.rotation.y = yaw;
+      }
+
+      // Tall red-iron trestle truss arches & timber pilings
+      if (i % 5 === 0) {
+        for (const side of [-1, 1]) {
+          const pPos = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 0.9));
+          ink.box(bridgeGroup, 'b53f2d/701c16', pPos.x, pPos.y + 3.2, pPos.z, 0.7, 6.2, 0.7, 0.85, ink.kind.wax);
+          ink.box(bridgeGroup, '8f522d/542c15', pPos.x, pPos.y * 0.5 - 0.5, pPos.z, 1.4, pPos.y + 2.2, 1.4, 0.85, ink.kind.wood);
+        }
+        // Overhead red-iron cross truss beam
+        const topBeam = ink.box(bridgeGroup, 'c74c36/7d221c', s.pos.x, s.pos.y + 6.1, s.pos.z, ROAD_HALF_WIDTH * 2 + 2.2, 0.65, 0.65, 0.85, ink.kind.wax);
+        topBeam.rotation.y = yaw;
+      }
+    }
+    ink.join(bridgeGroup, true);
+  }
+
+  // ---- 6. Shimmering Turquoise Desert Oasis Lagoon & Painted Wooden Canoes ----
+  const boats = [];
+  {
+    const wLagoon = new T.PlaneGeometry(162, 74);
+    wLagoon.rotateX(-pi / 2);
+    const wlMesh = ink.paint(wLagoon, '4dc9c0/227d82', worldGroup, 0.65, ink.kind.water);
+    wlMesh.position.set(38, CANYON_WATER_Y, 136);
+
+    const wChan = new T.PlaneGeometry(46, 138);
+    wChan.rotateX(-pi / 2);
+    const wcMesh = ink.paint(wChan, '4dc9c0/227d82', worldGroup, 0.65, ink.kind.water);
+    wcMesh.position.set(-11, CANYON_WATER_Y - 0.02, 212);
+
+    // Natural sandstone ledges & wooden oasis dock along the shore
+    const shore = ink.group(worldGroup);
+    ink.box(shore, 'b87c4b/7a4824', 28, CANYON_WATER_Y + 0.35, 108, 12, 0.5, 5.2, 0.85, ink.kind.wood);
+    ink.box(shore, 'd99562/9c5532', 64, 1.1, 106, 26, 2.2, 4.5, 0.8, ink.kind.rock);
+    ink.box(shore, 'd99562/9c5532', 108, 1.2, 138, 4.5, 2.4, 52, 0.8, ink.kind.rock);
+    ink.join(shore, true);
+
+    const canoeSpecs = [
+      { x: 18, z: 122, yaw: 0.25, col: 'df533c/9c222e' },
+      { x: 56, z: 132, yaw: -0.32, col: 'ebb543/b8741e' },
+      { x: 82, z: 148, yaw: 0.44, col: 'f6eedb/cfc2a8' },
+      { x: -12, z: 174, yaw: 1.54, col: '4db3a3/226b76' },
+    ];
+    for (let i = 0; i < canoeSpecs.length; i++) {
+      const b = canoeSpecs[i];
+      const bg = ink.group(worldGroup, b.x, CANYON_WATER_Y + 0.14, b.z);
+      bg.rotation.y = b.yaw;
+      ink.box(bg, b.col, 0, 0.32, 0, 1.6, 0.65, 5.8, 0.9, ink.kind.wood);
+      ink.box(bg, '8f522d/542c15', 0, 0.55, 0, 1.2, 0.18, 1.2, 0.8, ink.kind.wood);
+      boats.push({ node: bg, phase: i * 1.6 });
+    }
+  }
+
+  // ---- 7. 360° Monument Valley Mesas + Albuquerque Balloon Fiesta Hot Air Balloons! ----
+  buildCanyonPanorama(ink, worldGroup);
+
+  const balloons = [];
+  {
+    const makeBandLathe = (r0, y0, r1, y1, r2, y2, segs = 14) =>
+      new T.LatheGeometry([new T.Vector2(r0, y0), new T.Vector2(r1, y1), new T.Vector2(r2, y2)], segs);
+
+    const balloonSpecs = [
+      { x: -158, y: 68, z: -310, sc: 1.42, c1: 'df533c/9c222e', c2: 'f5c847/ba7d1d', c3: '45b5a6/1e6e78', phase: 0.3 },
+      { x: -248, y: 84, z: -280, sc: 1.18, c1: '45b5a6/1e6e78', c2: 'faf3e1/cfc2a8', c3: 'df533c/9c222e', phase: 1.5 },
+      { x: -62,  y: 78, z: -322, sc: 1.28, c1: 'f5c847/ba7d1d', c2: 'e86b3a/9c361d', c3: 'faf3e1/cfc2a8', phase: 2.7 },
+      { x: 112,  y: 88, z: -308, sc: 1.30, c1: '7b86cf/434b91', c2: 'f5c847/ba7d1d', c3: 'f08ca4/b04664', phase: 0.9 },
+      { x: 288,  y: 74, z: -155, sc: 1.34, c1: 'f08242/b0481e', c2: 'faf3e1/cfc2a8', c3: '45b5a6/1e6e78', phase: 4.1 },
+      { x: 310,  y: 92, z: 58,   sc: 1.20, c1: 'e87a94/a83d59', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 5.2 },
+      { x: 175,  y: 78, z: 315,  sc: 1.34, c1: '45b5a6/1e6e78', c2: 'f5c847/ba7d1d', c3: 'df533c/9c222e', phase: 2.1 },
+      { x: -68,  y: 86, z: 328,  sc: 1.24, c1: 'df533c/9c222e', c2: 'faf3e1/cfc2a8', c3: '7b86cf/434b91', phase: 3.5 },
+      { x: -292, y: 74, z: 115,  sc: 1.22, c1: '6eb368/39703c', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 4.8 },
+    ];
+
+    for (const bs of balloonSpecs) {
+      const bg = ink.group(worldGroup, bs.x, bs.y, bs.z);
+      bg.scale.setScalar(bs.sc);
+      ink.paint(makeBandLathe(0.01, 14.8, 4.4, 14.2, 7.6, 11.4, 14), bs.c1, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(7.6, 11.4, 8.6, 8.6, 7.8, 5.8, 14), bs.c2, bg, 0.85, ink.kind.porcelain);
+      ink.paint(makeBandLathe(7.8, 5.8, 6.2, 3.4, 4.2, 1.4, 14), bs.c3, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(4.2, 1.4, 2.9, 0.2, 2.1, -0.7, 14), bs.c1, bg, 0.82, ink.kind.wax);
+      for (let r = 0; r < 6; r++) {
+        const a = (r / 6) * tau;
+        const gore = ink.box(bg, r % 2 === 0 ? bs.c1 : bs.c3, cos(a) * 8.15, 8.5, sin(a) * 8.15, 0.45, 5.2, 1.5, 0.65, ink.kind.wax);
+        gore.rotation.y = -a;
+      }
+      const eqRing = ink.paint(new T.TorusGeometry(8.25, 0.24, 6, 18), bs.c1, bg, 0.72, ink.kind.wax);
+      eqRing.rotation.x = pi / 2;
+      eqRing.position.y = 8.6;
+      ink.oval(bg, 'ffe866/e88524', 0, -0.65, 0, 1.45, 1.8, 1.45, 0.6, null, ink.kind.enamel, 8);
+      for (const sx of [-1.15, 1.15]) {
+        for (const sz of [-1.15, 1.15]) {
+          ink.box(bg, '4a3a3e/2a2024', sx, -2.55, sz, 0.12, 3.8, 0.12, 0.5, ink.kind.ink);
+        }
+      }
+      ink.box(bg, 'c99252/875829', 0, -5.0, 0, 2.9, 2.1, 2.9, 0.9, ink.kind.wood);
+      ink.box(bg, '8f5830/573118', 0, -3.95, 0, 3.15, 0.34, 3.15, 0.85, ink.kind.wood);
+      ink.join(bg, true);
+      balloons.push({ node: bg, baseX: bs.x, baseY: bs.y, baseZ: bs.z, phase: bs.phase });
+    }
+  }
+
+  function animate(t) {
+    for (const b of boats) {
+      b.node.position.y = CANYON_WATER_Y + 0.14 + sin(t * 1.8 + b.phase) * 0.08;
+      b.node.rotation.z = sin(t * 1.3 + b.phase) * 0.05;
+    }
+    for (const bl of balloons) {
+      bl.node.position.y = bl.baseY + sin(t * 0.55 + bl.phase) * 3.8;
+      bl.node.position.x = bl.baseX + cos(t * 0.18 + bl.phase) * 5.2;
+      bl.node.rotation.y = t * 0.12 + bl.phase;
+      bl.node.rotation.z = sin(t * 0.72 + bl.phase) * 0.045;
+    }
+  }
+
+  const minimapPoints = [];
+  for (let i = 0; i < N; i += 5) minimapPoints.push({ x: samples[i].pos.x, z: samples[i].pos.z });
+
+  function setAtmosphere() {}
+  function dispose() { ink.scene.remove(worldGroup); }
+
+  return {
+    id: 'canyon',
+    name: 'Redrock Canyon',
+    samples,
+    totalLen,
+    roadHalfWidth: ROAD_HALF_WIDTH,
+    curbWidth: CURB_WIDTH,
+    sidewalkOuter: SIDEWALK_OUTER,
+    barrierLimit: BARRIER_LIMIT,
+    corridorLimit: CORRIDOR_LIMIT,
+    boostPads,
+    ramps,
+    sampleClosest,
+    groundHeightAt,
+    townElevation,
+    getDistrictName,
+    isInWater: isInOasis,
+    animate,
+    setAtmosphere,
+    minimapPoints,
+    dispose,
+  };
+}
+
+// =========================================================================
+// REDROCK CANYON SCENERY, LANDMARKS, ARCHES, WINDMILLS, CACTI & SMASHABLE PROPS
+// =========================================================================
+export function buildCanyonScenery(ink, track) {
+  const rng = makeRng(774219);
+  const canyonRoot = ink.group(ink.scene);
+
+  const GRID = 4;
+  const GRID_MIN = -340;
+  const GRID_SPAN = 680;
+  const chunks = [];
+  for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(canyonRoot));
+
+  function getChunk(x, z) {
+    const gx = clamp(Math.floor(((x - GRID_MIN) / GRID_SPAN) * GRID), 0, GRID - 1);
+    const gz = clamp(Math.floor(((z - GRID_MIN) / GRID_SPAN) * GRID), 0, GRID - 1);
+    return chunks[gz * GRID + gx];
+  }
+
+  const placed = [];
+  const colliders = [];
+  const windmills = [];
+  const flags = [];
+
+  function registerCollider(x, z, w, d, yaw) {
+    const halfW = w * 0.5, halfD = d * 0.5;
+    colliders.push({
+      x, z, halfW, halfD,
+      cosY: cos(yaw), sinY: sin(yaw),
+      boundR: Math.hypot(halfW, halfD) + 2.5,
+    });
+  }
+
+  function overlaps(x, z, r) {
+    for (let i = 0; i < placed.length; i++) {
+      const p = placed[i];
+      const dx = x - p.x, dz = z - p.z;
+      const md = r + p.r;
+      if (dx * dx + dz * dz < md * md) return true;
+    }
+    return false;
+  }
+
+  function isFootprintClear(cx, cz, w, d, yaw, minRoadDist = SIDEWALK_OUTER + 0.5) {
+    const fx = sin(yaw), fz = cos(yaw), rx = cos(yaw), rz = -sin(yaw);
+    const hw = w * 0.5, hd = d * 0.5;
+    const pts = [[0, 0], [-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]];
+    for (const [lx, lz] of pts) {
+      const px = cx + rx * lx + fx * lz;
+      const pz = cz + rz * lx + fz * lz;
+      if (isInOasis(px, pz, 3.0)) return false;
+      const q = track.sampleClosest(v(px, 0, pz));
+      if (q.absLateral < minRoadDist) return false;
+    }
+    return true;
+  }
+
+  // ---- 1. Sculpted Canyon Timber Start/Finish Gantry ----
+  {
+    const sf = track.samples[0];
+    const yaw = Math.atan2(sf.tangent.x, sf.tangent.z);
+    const g = ink.group(canyonRoot, sf.pos.x, sf.pos.y, sf.pos.z);
+    g.rotation.y = yaw;
+    const span = ROAD_HALF_WIDTH + 3.0;
+    for (const side of [-1, 1]) {
+      ink.box(g, 'b57843/754621', side * span, 6.2, 0, 2.2, 12.8, 2.2, 0.95, ink.kind.wood);
+      ink.box(g, 'd99562/9c5532', side * span, 0.9, 0, 3.4, 2.0, 3.4, 0.95, ink.kind.rock);
+      // Cross-brace struts
+      const br = ink.box(g, '8f522d/542c15', side * (span - 1.6), 9.2, 0, 3.6, 0.55, 0.55, 0.85, ink.kind.wood);
+      br.rotation.z = side * 0.65;
+    }
+    ink.box(g, 'df5a3a/962520', 0, 11.4, 0, span * 2 + 2.4, 2.4, 1.3, 0.95, ink.kind.wax);
+    for (let k = -9; k <= 9; k++) {
+      ink.box(g, k % 2 === 0 ? 'f8f0dc/cfc2a8' : '3d2e33/241b1e', k * 1.9, 11.4, 0.72, 1.45, 1.25, 0.14, 0.65, ink.kind.porcelain);
+      ink.box(g, k % 2 === 0 ? 'f8f0dc/cfc2a8' : '3d2e33/241b1e', k * 1.9, 11.4, -0.72, 1.45, 1.25, 0.14, 0.65, ink.kind.porcelain);
+    }
+    ink.join(g, true);
+  }
+
+  // ---- 2. Two Colossal Natural Red Sandstone Archways Spanning Over the 4-Lane Highway! ----
+  for (const archU of [0.115, 0.445]) {
+    const s = track.samples[Math.floor(archU * track.samples.length)];
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const ag = ink.group(canyonRoot, s.pos.x, s.pos.y, s.pos.z);
+    ag.rotation.y = yaw;
+
+    const pillarX = ROAD_HALF_WIDTH + 9.2;
+    // Left & Right layered sandstone abutment pillars (outside the 31m road + shoulder!)
+    for (const side of [-1, 1]) {
+      ink.box(ag, 'c9603e/822e22', side * pillarX, 6.5, 0, 9.5, 15.0, 11.5, 0.92, ink.kind.rock);
+      ink.box(ag, 'de7e54/99402b', side * (pillarX - 1.2), 14.5, 0, 8.2, 7.5, 10.2, 0.90, ink.kind.rock);
+      ink.box(ag, 'eda76b/b36939', side * (pillarX - 3.6), 19.2, 0, 7.5, 4.2, 8.8, 0.85, ink.kind.rock);
+      const wp = s.pos.clone().addScaledVector(s.right, side * pillarX);
+      registerCollider(wp.x, wp.z, 9.2, 11.0, yaw);
+      placed.push({ x: wp.x, z: wp.z, r: 9.0 });
+    }
+
+    // Sweeping sculpted natural sandstone arch span overhead (clear 16m headroom!)
+    const archSegs = 9;
+    for (let k = 0; k < archSegs; k++) {
+      const f = k / (archSegs - 1);
+      const x = lerp(-pillarX + 4.5, pillarX - 4.5, f);
+      const arc = Math.sin(f * pi);
+      const y = 18.8 + arc * 6.8;
+      const thick = 4.6 - arc * 1.1;
+      const seg = ink.box(ag, k % 2 === 0 ? 'd66c45/8f3424' : 'e38b59/a34b2e', x, y, 0, 7.2, thick, 7.6 - arc * 1.4, 0.88, ink.kind.rock);
+      seg.rotation.z = (0.5 - f) * 0.48;
+    }
+    ink.join(ag, true);
+  }
+
+  // ---- Helper Builders for Desert Landmarks & Flora ----
+  function addSaguaro(parent, x, y, z, scale = 1.0, rotY = 0) {
+    const cg = ink.group(parent, x, y, z);
+    cg.rotation.y = rotY;
+    cg.scale.setScalar(scale);
+    ink.cyl(cg, '5c9652/2e5c31', 0, 2.8, 0, 0.44, 0.56, 5.6, 8, 0.88, ink.kind.leaf);
+    ink.oval(cg, '5c9652/2e5c31', 0, 5.6, 0, 0.44, 0.42, 0.44, 0.85, null, ink.kind.leaf, 7);
+    // Classic left & right curved saguaro arms
+    ink.box(cg, '5c9652/2e5c31', 0.95, 2.9, 0, 1.35, 0.58, 0.58, 0.85, ink.kind.leaf);
+    ink.cyl(cg, '5c9652/2e5c31', 1.45, 3.9, 0, 0.34, 0.38, 2.2, 7, 0.85, ink.kind.leaf);
+    ink.box(cg, '5c9652/2e5c31', -0.9, 2.2, 0.1, 1.25, 0.55, 0.55, 0.85, ink.kind.leaf);
+    ink.cyl(cg, '5c9652/2e5c31', -1.35, 3.1, 0.1, 0.32, 0.36, 1.9, 7, 0.85, ink.kind.leaf);
+    // Tiny yellow cactus flower on crown!
+    ink.oval(cg, 'ffe052/d98d1e', 0, 6.08, 0, 0.28, 0.22, 0.28, 0.7, null, ink.kind.enamel, 6);
+  }
+
+  function addPalmTree(parent, x, y, z, scale = 1.0, rotY = 0) {
+    const pg = ink.group(parent, x, y, z);
+    pg.rotation.y = rotY;
+    pg.scale.setScalar(scale);
+    // Gently leaning segmented palm trunk
+    for (let s = 0; s < 5; s++) {
+      const seg = ink.cyl(pg, s % 2 === 0 ? 'b8834d/784b26' : 'a36e3b/663c1c', s * 0.28, 1.0 + s * 1.9, 0, 0.34 - s * 0.03, 0.42 - s * 0.03, 2.0, 7, 0.85, ink.kind.wood);
+      seg.rotation.z = -0.14;
+    }
+    const crownX = 1.25, crownY = 9.8;
+    // 7 arched radiating palm fronds!
+    for (let f = 0; f < 7; f++) {
+      const a = (f / 7) * tau;
+      const fg = ink.group(pg, crownX, crownY, 0);
+      fg.rotation.y = a;
+      const b1 = ink.box(fg, '5aa14d/2c612d', 1.8, 0.4, 0, 3.6, 0.22, 1.05, 0.8, ink.kind.leaf);
+      b1.rotation.z = 0.22;
+      const b2 = ink.box(fg, '6cb85c/367536', 4.3, -0.35, 0, 2.8, 0.18, 0.85, 0.75, ink.kind.leaf);
+      b2.rotation.z = -0.45;
+    }
+  }
+
+  function addRedButte(parent, x, y, z, w, h, d, yaw) {
+    const bg = ink.group(parent, x, y, z);
+    bg.rotation.y = yaw;
+    // Stepped 3-tier striated canyon sandstone butte!
+    ink.box(bg, 'c95e3d/822b20', 0, h * 0.22, 0, w, h * 0.48, d, 0.92, ink.kind.rock);
+    ink.box(bg, 'de7e52/993e28', w * 0.04, h * 0.58, -d * 0.03, w * 0.76, h * 0.34, d * 0.76, 0.90, ink.kind.rock);
+    ink.box(bg, 'eda96b/b36938', -w * 0.03, h * 0.84, d * 0.02, w * 0.56, h * 0.22, d * 0.56, 0.86, ink.kind.stone);
+  }
+
+  function addRoute66Diner(parent, x, y, z, yaw) {
+    const dg = ink.group(parent, x, y, z);
+    dg.rotation.y = yaw;
+    const w = 18.5, h = 6.2, d = 10.5;
+    // Main retro stainless & pastel-teal diner body
+    ink.box(dg, 'f4ebd4/c7b89c', 0, h * 0.5, 0, w, h, d, 0.95, ink.kind.porcelain);
+    ink.box(dg, '4db3a3/226b76', 0, 1.15, 0, w + 0.35, 2.3, d + 0.35, 0.92, ink.kind.wax);
+    // Classic red-and-cream checkered retro beltline
+    for (let c = -7; c <= 7; c++) {
+      ink.box(dg, c % 2 === 0 ? 'df533c/9c222e' : 'faf3e1/cfc2a8', c * 1.2, 2.55, d * 0.5 + 0.24, 1.15, 0.62, 0.16, 0.7, ink.kind.wax);
+    }
+    // Overhanging chrome canopy + roof sign
+    ink.box(dg, 'df533c/9c222e', 0, h + 0.45, 0.5, w + 1.8, 0.95, d + 2.2, 0.92, ink.kind.wax);
+    ink.box(dg, 'ffe866/e08b26', 0, h + 2.1, d * 0.5 + 0.6, 10.5, 2.1, 0.55, 0.9, ink.kind.enamel);
+    ink.box(dg, 'df533c/9c222e', 0, h + 2.1, d * 0.5 + 0.92, 9.2, 1.25, 0.14, 0.75, ink.kind.wax);
+    // Warm glowing panoramic diner windows (lit up warmly at sunset & night!)
+    for (const wx of [-5.8, -1.8, 2.2, 6.0]) {
+      ink.box(dg, 'ffe680/d99b2a', wx, 4.15, d * 0.5 + 0.12, 3.1, 2.1, 0.16, 0.75, ink.kind.enamel);
+      ink.box(dg, '3d2e33/241b1e', wx, 4.15, d * 0.5 + 0.22, 3.25, 0.14, 0.14, 0.6, ink.kind.ink);
+    }
+    // Concrete diner patio apron
+    ink.box(dg, 'e6dcc8/b3a58d', 0, 0.14, d * 0.5 + 2.2, w + 3.0, 0.28, 4.5, 0.65, ink.kind.stone);
+    registerCollider(x, z, w + 0.6, d + 0.6, yaw);
+    placed.push({ x, z, r: 12.5 });
+  }
+
+  function addDesertGasStation(parent, x, y, z, yaw) {
+    const gg = ink.group(parent, x, y, z);
+    gg.rotation.y = yaw;
+    // Service station building
+    ink.box(gg, 'f5ebd3/c9bc9e', 0, 2.8, -3.5, 13.5, 5.6, 6.8, 0.94, ink.kind.porcelain);
+    ink.box(gg, 'df533c/9c222e', 0, 5.85, -3.5, 14.2, 0.85, 7.4, 0.92, ink.kind.wax);
+    ink.box(gg, '4db3a3/226b76', -3.6, 2.4, -0.05, 4.4, 4.2, 0.25, 0.85, ink.kind.wax); // Garage bay door
+    ink.box(gg, 'ffe680/d99b2a', 3.4, 3.2, -0.05, 4.2, 2.2, 0.2, 0.75, ink.kind.enamel); // Shop window
+    // Cantilevered fuel canopy + twin red vintage gas pumps
+    ink.box(gg, 'f5ebd3/c9bc9e', 0, 5.4, 3.8, 12.6, 0.7, 5.8, 0.92, ink.kind.porcelain);
+    ink.box(gg, '4db3a3/226b76', 0, 5.85, 3.8, 13.0, 0.45, 6.2, 0.9, ink.kind.wax);
+    for (const px of [-3.6, 3.6]) {
+      ink.box(gg, 'df533c/9c222e', px, 2.7, 3.8, 0.65, 5.4, 0.65, 0.88, ink.kind.wax);
+      ink.box(gg, 'df533c/9c222e', px * 0.55, 1.15, 3.8, 0.95, 2.1, 0.8, 0.88, ink.kind.wax);
+      ink.oval(gg, 'ffe866/e08b26', px * 0.55, 2.45, 3.8, 0.42, 0.42, 0.25, 0.7, null, ink.kind.enamel, 7);
+    }
+    registerCollider(x, z, 14.0, 12.5, yaw);
+    placed.push({ x, z, r: 12.0 });
+  }
+
+  function addAdobeOutpost(parent, x, y, z, yaw, w, h, d, col) {
+    const ag = ink.group(parent, x, y, z);
+    ag.rotation.y = yaw;
+    ink.box(ag, col, 0, h * 0.5, 0, w, h, d, 0.94, ink.kind.porcelain);
+    ink.box(ag, col, 0, h + 0.5, 0, w + 0.5, 1.0, d + 0.5, 0.9, ink.kind.stone);
+    // Projecting wooden viga roof beams!
+    for (let k = -2; k <= 2; k++) {
+      ink.cyl(ag, '7d4a26/4a2912', k * (w * 0.18), h - 0.55, d * 0.5 + 0.35, 0.16, 0.16, 0.9, 6, 0.75, ink.kind.wood).rotation.x = pi / 2;
+    }
+    // Deep recessed wooden porch & warm lit adobe windows
+    ink.box(ag, '8c552e/543018', 0, 1.6, d * 0.5 + 0.1, 2.2, 3.2, 0.25, 0.85, ink.kind.wood);
+    for (const wx of [-w * 0.28, w * 0.28]) {
+      ink.box(ag, 'ffe680/d99b2a', wx, h * 0.55, d * 0.5 + 0.1, 1.7, 1.7, 0.16, 0.75, ink.kind.enamel);
+      ink.box(ag, '4db3a3/226b76', wx, h * 0.55 + 0.95, d * 0.5 + 0.16, 2.1, 0.26, 0.28, 0.75, ink.kind.wax);
+    }
+    registerCollider(x, z, w + 0.5, d + 0.5, yaw);
+    placed.push({ x, z, r: Math.hypot(w, d) * 0.5 + 2.0 });
+  }
+
+  function addWindmill(parent, x, y, z, yaw) {
+    const wg = ink.group(parent, x, y, z);
+    wg.rotation.y = yaw;
+    // Wooden 4-leg desert windmill tower
+    for (const sx of [-1.4, 1.4]) {
+      for (const sz of [-1.4, 1.4]) {
+        const leg = ink.box(wg, '9c6238/5e381d', sx * 0.65, 6.2, sz * 0.65, 0.38, 12.8, 0.38, 0.85, ink.kind.wood);
+        leg.rotation.z = sx > 0 ? 0.1 : -0.1;
+        leg.rotation.x = sz > 0 ? -0.1 : 0.1;
+      }
+    }
+    ink.box(wg, '8c552e/543018', 0, 4.2, 0, 2.8, 0.3, 2.8, 0.75, ink.kind.wood);
+    ink.box(wg, '8c552e/543018', 0, 8.2, 0, 1.9, 0.3, 1.9, 0.75, ink.kind.wood);
+    // Tail vane
+    ink.box(wg, 'df533c/9c222e', 0, 12.5, -2.5, 0.18, 1.6, 3.0, 0.85, ink.kind.wax);
+    // Animated spinning rotor hub!
+    const rotor = ink.group(wg, 0, 12.5, 1.1);
+    ink.cyl(rotor, '4a3a3e/2a2024', 0, 0, 0, 0.45, 0.45, 0.55, 8, 0.8, ink.kind.ink).rotation.x = pi / 2;
+    for (let b = 0; b < 8; b++) {
+      const a = (b / 8) * tau;
+      const blade = ink.box(rotor, b % 2 === 0 ? 'f5ebd3/c9bc9e' : 'e0a85a/a86d28', cos(a) * 2.1, sin(a) * 2.1, 0.12, 3.4, 0.68, 0.12, 0.78, ink.kind.wood);
+      blade.rotation.z = a;
+    }
+    windmills.push({ rotor, speed: 1.4 + rng() * 0.9 });
+    registerCollider(x, z, 3.4, 3.4, yaw);
+    placed.push({ x, z, r: 4.5 });
+  }
+
+  // ---- 3. Place Hero Desert Landmarks, Sandstone Buttes, Adobe Outposts & Windmills along the Highway ----
+  const N = track.samples.length;
+  const adobeCols = ['f2dfc2/c2a680', 'edc59a/b88658', 'e8b18c/b0714c', 'f5ebd6/c9bc9e'];
+
+  // Signature Route-66 Diner & Vintage Gas Station along the main straights!
+  const heroLandmarks = [
+    { u: 0.035, side: 1, dist: 31.5, kind: 'diner' },
+    { u: 0.675, side: -1, dist: 31.5, kind: 'diner' },
+    { u: 0.195, side: 1, dist: 30.5, kind: 'gas' },
+    { u: 0.865, side: 1, dist: 31.0, kind: 'gas' },
+  ];
+  for (const lm of heroLandmarks) {
+    const s = track.samples[Math.floor(lm.u * N) % N];
+    const p = s.pos.clone().addScaledVector(s.right, lm.side * lm.dist);
+    const yaw = Math.atan2(-s.right.x * lm.side, -s.right.z * lm.side);
+    const y = track.groundHeightAt(p.x, p.z) - 0.15;
+    if (isFootprintClear(p.x, p.z, 18, 12, yaw)) {
+      const ch = getChunk(p.x, p.z);
+      if (lm.kind === 'diner') addRoute66Diner(ch, p.x, y, p.z, yaw);
+      else addDesertGasStation(ch, p.x, y, p.z, yaw);
+    }
+  }
+
+  // Line both sides of the highway with varied Redrock Buttes, Adobe Outposts, Windmills & Saguaro Groves!
+  for (let i = 10; i < N; i += 9) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    for (const side of [-1, 1]) {
+      if (rng() < 0.24) continue;
+      const dist = 29 + rng() * 14;
+      const p = s.pos.clone().addScaledVector(s.right, side * dist);
+      const yaw = Math.atan2(-s.right.x * side, -s.right.z * side) + (rng() - 0.5) * 0.4;
+      const roll = rng();
+      const ch = getChunk(p.x, p.z);
+      const y = track.groundHeightAt(p.x, p.z) - 0.25;
+
+      if (roll < 0.42) {
+        const bw = 9 + rng() * 10, bh = 10 + rng() * 16, bd = 8 + rng() * 9;
+        if (!overlaps(p.x, p.z, Math.hypot(bw, bd) * 0.5 + 2) && isFootprintClear(p.x, p.z, bw, bd, yaw)) {
+          addRedButte(ch, p.x, y, p.z, bw, bh, bd, yaw);
+          registerCollider(p.x, p.z, bw * 0.94, bd * 0.94, yaw);
+          placed.push({ x: p.x, z: p.z, r: Math.hypot(bw, bd) * 0.5 + 2.5 });
+        }
+      } else if (roll < 0.68) {
+        const aw = 8 + rng() * 5, ah = 4.6 + rng() * 3.4, ad = 7 + rng() * 4;
+        if (!overlaps(p.x, p.z, 9.5) && isFootprintClear(p.x, p.z, aw, ad, yaw)) {
+          addAdobeOutpost(ch, p.x, y, p.z, yaw, aw, ah, ad, adobeCols[Math.floor(rng() * adobeCols.length)]);
+        }
+      } else if (roll < 0.82) {
+        if (!overlaps(p.x, p.z, 6.0) && isFootprintClear(p.x, p.z, 4, 4, yaw)) {
+          addWindmill(canyonRoot, p.x, y, p.z, yaw);
+        }
+      } else {
+        // Saguaro cactus cluster & red canyon boulders
+        if (!overlaps(p.x, p.z, 5.0) && isFootprintClear(p.x, p.z, 4, 4, yaw)) {
+          addSaguaro(ch, p.x, y, p.z, 0.9 + rng() * 0.45, rng() * tau);
+          addSaguaro(ch, p.x + 3.2, track.groundHeightAt(p.x + 3.2, p.z + 2.1), p.z + 2.1, 0.65 + rng() * 0.3, rng() * tau);
+          ink.oval(ch, 'd6764f/943f29', p.x - 2.4, y + 1.1, p.z - 1.5, 2.2, 1.4, 1.8, 0.85, null, ink.kind.rock, 7);
+          placed.push({ x: p.x, z: p.z, r: 5.5 });
+        }
+      }
+    }
+  }
+
+  // Lush Date Palm Groves encircling the Turquoise Oasis Lagoon!
+  const palmSpots = [
+    [-26, 102], [-8, 100], [14, 99], [42, 100], [72, 101], [98, 103], [116, 118],
+    [118, 142], [114, 165], [90, 174], [60, 174], [32, 173], [-36, 128], [-38, 152],
+  ];
+  for (const [px, pz] of palmSpots) {
+    const ch = getChunk(px, pz);
+    const py = track.groundHeightAt(px, pz) - 0.15;
+    addPalmTree(ch, px, py, pz, 0.95 + rng() * 0.4, rng() * tau);
+  }
+
+  // Scenic background Canyon Buttes & Saguaro Cacti scattered across the desert valley floor
+  for (let k = 0; k < 44; k++) {
+    const a = rng() * tau;
+    const rad = 40 + rng() * 215;
+    const px = cos(a) * rad, pz = sin(a) * rad;
+    if (isInOasis(px, pz, 10)) continue;
+    const q = track.sampleClosest(v(px, 0, pz));
+    if (q.absLateral < 38) continue;
+    if (overlaps(px, pz, 11)) continue;
+    const ch = getChunk(px, pz);
+    const py = track.groundHeightAt(px, pz) - 0.3;
+    if (k % 3 === 0) {
+      addRedButte(ch, px, py, pz, 14 + rng() * 14, 14 + rng() * 20, 12 + rng() * 12, rng() * tau);
+      placed.push({ x: px, z: pz, r: 16 });
+    } else {
+      addSaguaro(ch, px, py, pz, 1.0 + rng() * 0.5, rng() * tau);
+      placed.push({ x: px, z: pz, r: 5 });
+    }
+  }
+
+  // Desert Canyon Roadside Highway Lantern Posts (glow warm golden amber at Sunset & Night!)
+  for (let i = 0; i < N; i += 14) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    const side = (i / 14) % 2 === 0 ? 1 : -1;
+    const p = s.pos.clone().addScaledVector(s.right, side * (ROAD_HALF_WIDTH + 2.2));
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const ch = getChunk(p.x, p.z);
+    const lg = ink.group(ch, p.x, s.pos.y, p.z);
+    lg.rotation.y = yaw;
+    ink.cyl(lg, '6e4527/3d2312', 0, 3.8, 0, 0.16, 0.22, 7.6, 6, 0.82, ink.kind.wood);
+    ink.box(lg, '6e4527/3d2312', -side * 0.9, 7.35, 0, 2.0, 0.2, 0.2, 0.78, ink.kind.wood);
+    ink.oval(lg, 'ffe57a/d98d1e', -side * 1.75, 7.0, 0, 0.55, 0.62, 0.55, 0.7, null, ink.kind.enamel, 7);
+  }
+
+  // Festive Southwest Pennant Bunting across the Highway near Start & Diner!
+  for (const u of [0.025, 0.048, 0.665, 0.695]) {
+    const s = track.samples[Math.floor(u * N) % N];
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+    const bg = ink.group(canyonRoot, s.pos.x, s.pos.y + 9.2, s.pos.z);
+    bg.rotation.y = yaw;
+    ink.box(bg, '4a3a3e/2a2024', 0, 0, 0, ROAD_HALF_WIDTH * 2 + 6, 0.1, 0.1, 0.5, ink.kind.ink);
+    const flagCols = ['df533c/9c222e', '4db3a3/226b76', 'f5c847/ba7d1d', 'f08242/b0481e'];
+    for (let f = -9; f <= 9; f++) {
+      const fl = ink.box(bg, flagCols[Math.abs(f) % flagCols.length], f * 1.8, -0.58, 0, 0.95, 1.15, 0.08, 0.65, ink.kind.wax);
+      flags.push({ node: fl, phase: f * 0.55 + u * 20 });
+    }
+  }
+
+  // Join static chunk meshes for ultra-fast rendering!
+  for (const ch of chunks) ink.join(ch, true);
+
+  // ---- 4. ~55 Smashable Desert Roadside Props (Supply Crates, Highway Barrels, Route Signs & Corral Fences!) ----
+  const propRoot = ink.group(canyonRoot);
+  const props = [];
+
+  for (let i = 6; i < N; i += 8) {
+    const s = track.samples[i];
+    if (s.isBridge) continue;
+    const side = (i % 16 === 6) ? 1 : -1;
+    const lat = side * (ROAD_HALF_WIDTH + 3.0 + rng() * 2.2);
+    const p = s.pos.clone().addScaledVector(s.right, lat);
+    const py = s.pos.y + lat * s.right.y + 0.12;
+    const yaw = Math.atan2(s.tangent.x, s.tangent.z);
+
+    const node = ink.group(propRoot, p.x, py, p.z);
+    node.rotation.y = yaw;
+    const kindIdx = i % 3;
+    let colorTags, sfx;
+
+    if (kindIdx === 0) {
+      // Wooden Canyon Supply Crates
+      ink.box(node, 'c98a4b/875123', 0, 0.72, 0, 1.45, 1.45, 1.45, 0.88, ink.kind.wood);
+      ink.box(node, '8c5227/542c13', 0, 0.72, 0.75, 1.5, 0.22, 0.08, 0.7, ink.kind.wood);
+      ink.box(node, 'df533c/9c222e', 0.1, 1.85, 0, 0.95, 0.95, 0.95, 0.85, ink.kind.wax);
+      colorTags = ['c98a4b/875123', 'df533c/9c222e', 'f5c847/ba7d1d'];
+      sfx = 'wood';
+    } else if (kindIdx === 1) {
+      // Striped Orange & Cream Highway Caution Barrels
+      ink.cyl(node, 'f07838/b04019', 0, 0.85, 0, 0.58, 0.62, 1.7, 9, 0.88, ink.kind.wax);
+      ink.cyl(node, 'faf3e1/cfc2a8', 0, 1.05, 0, 0.61, 0.61, 0.38, 9, 0.75, ink.kind.porcelain);
+      colorTags = ['f07838/b04019', 'faf3e1/cfc2a8'];
+      sfx = 'plastic';
+    } else {
+      // Wooden Desert Trail Signpost
+      ink.box(node, '8c552e/543018', 0, 1.25, 0, 0.28, 2.5, 0.28, 0.82, ink.kind.wood);
+      ink.box(node, 'f5c847/ba7d1d', 0, 2.1, 0.14, 1.75, 0.95, 0.14, 0.85, ink.kind.enamel);
+      colorTags = ['8c552e/543018', 'f5c847/ba7d1d'];
+      sfx = 'wood';
+    }
+
+    props.push({
+      node,
+      homePos: v(p.x, py, p.z),
+      homeYaw: yaw,
+      pos: v(p.x, py, p.z),
+      vel: v(0, 0, 0),
+      rotVel: v(0, 0, 0),
+      radius: 1.35,
+      intact: true,
+      respawnTimer: 0,
+      flyTimer: 0,
+      colorTags,
+      sfx,
+    });
+  }
+
+  function smashProp(pr, vx, vz) {
+    if (!pr.intact) return;
+    pr.intact = false;
+    pr.respawnTimer = 16.0;
+    pr.flyTimer = 1.05;
+    pr.vel.set(vx * 0.95 + (Math.random() - 0.5) * 14, 10.5 + Math.random() * 6, vz * 0.95 + (Math.random() - 0.5) * 14);
+    pr.rotVel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 14);
+  }
+
+  function stepProps(dt) {
+    for (const pr of props) {
+      if (pr.intact) continue;
+      if (pr.flyTimer > 0) {
+        pr.flyTimer -= dt;
+        pr.vel.y -= 28 * dt;
+        pr.pos.addScaledVector(pr.vel, dt);
+        pr.node.position.copy(pr.pos);
+        pr.node.rotation.x += pr.rotVel.x * dt;
+        pr.node.rotation.y += pr.rotVel.y * dt;
+        pr.node.rotation.z += pr.rotVel.z * dt;
+        if (pr.flyTimer <= 0) pr.node.visible = false;
+      } else {
+        pr.respawnTimer -= dt;
+        if (pr.respawnTimer <= 0) {
+          pr.intact = true;
+          pr.pos.copy(pr.homePos);
+          pr.node.position.copy(pr.homePos);
+          pr.node.rotation.set(0, pr.homeYaw, 0);
+          pr.node.visible = true;
+        }
+      }
+    }
+  }
+
+  function resetProps() {
+    for (const pr of props) {
+      pr.intact = true;
+      pr.flyTimer = 0;
+      pr.respawnTimer = 0;
+      pr.pos.copy(pr.homePos);
+      pr.node.position.copy(pr.homePos);
+      pr.node.rotation.set(0, pr.homeYaw, 0);
+      pr.node.visible = true;
+    }
+  }
+
+  function animate(t) {
+    for (const wm of windmills) {
+      wm.rotor.rotation.z = t * wm.speed;
+    }
+    for (const fl of flags) {
+      fl.node.rotation.x = sin(t * 4.4 + fl.phase) * 0.25 + 0.1;
+    }
+  }
+
+  function dispose() {
+    ink.scene.remove(canyonRoot);
+  }
+
+  return {
+    colliders,
+    props,
+    smashProp,
+    stepProps,
+    resetProps,
+    animate,
+    dispose,
+  };
+}
