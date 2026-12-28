@@ -49,9 +49,9 @@ export function buildCity(ink, track) {
   const rng = makeRng(994513);
 
   const cityRoot = ink.group(ink.scene);
-  const GRID = 4;
-  const GRID_MIN = -340;
-  const GRID_SPAN = 680;
+  const GRID = 8;
+  const GRID_MIN = -1150;
+  const GRID_SPAN = 2300;
   const chunks = [];
   for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(cityRoot));
 
@@ -893,8 +893,8 @@ export function buildCity(ink, track) {
 
   // ---- 1. ICONIC CIVIC LANDMARKS (Clocktower + Start Archway!) ----
   {
-    const tx = 14;
-    const tz = -168;
+    const tx = 185;
+    const tz = -630;
     const ty = track.groundHeightAt(tx, tz);
     const tower = ink.group(getChunk(tx, tz), tx, ty, tz);
     ink.box(tower, 'dfd6c1/ab9f8a', 0, -0.5, 0, 18, 3.0, 18, 0.85, ink.kind.stone);
@@ -952,15 +952,15 @@ export function buildCity(ink, track) {
   let civicPlaced = 0;
 
   for (const side of [-1, 1]) {
-    let sDist = 14;
+    let sDist = 36;
     let lotIdx = 0;
     let lastType = '';
 
-    while (sDist < track.totalLen - 14) {
+    while (sDist < track.totalLen - 36) {
       const idx = Math.floor((sDist / track.totalLen) * track.samples.length) % track.samples.length;
       const samp = track.samples[idx];
       if (samp.isBridge) {
-        sDist += 16;
+        sDist += 28;
         continue;
       }
 
@@ -997,52 +997,53 @@ export function buildCity(ink, track) {
         lastType = type;
         lotIdx++;
 
-        const gap = lotIdx % 3 === 0 ? rng(14.0, 21.0) : rng(5.5, 11.5);
+        const gap = lotIdx % 3 === 0 ? rng(24.0, 36.0) : rng(14.0, 22.0);
         sDist += fp.w + gap;
       } else {
-        sDist += 10.0;
+        sDist += 16.0;
       }
     }
   }
 
-  // ---- 3. BREATHABLE BACKGROUND NEIGHBORHOODS & DOWNTOWN SKYSCRAPER CLUSTER ----
+  // ---- 3. BREATHABLE BACKGROUND NEIGHBORHOODS & DOWNTOWN SKYSCRAPER CLUSTER (4x World Scale!) ----
   let infillCount = 0;
   {
     const skylineSpots = [
-      [-68, -65], [-32, -20], [34, -45], [72, -10], [-75, 52], [-18, 56], [52, 48],
+      [-260, -240], [-110, -80], [140, -180], [290, -40], [-290, 210], [-70, 220], [210, 190],
+      [-520, -410], [420, -430], [470, 320], [-450, 460],
     ];
     for (const [sx, sz] of skylineSpots) {
       const q = track.sampleClosest(v(sx, 0, sz));
-      if (q.absLateral < SIDEWALK_OUTER + 14 || isInCanal(sx, sz, 6)) continue;
-      if (!overlapsExisting(sx, sz, 15)) {
+      if (q.absLateral < SIDEWALK_OUTER + 18 || isInCanal(sx, sz, 10)) continue;
+      if (!overlapsExisting(sx, sz, 18)) {
         const sy = track.groundHeightAt(sx, sz, q.index);
-        buildSkyscraper(getChunk(sx, sz), sx, sy, sz, Math.floor(rng() * 4) * (pi / 2), rng(36, 56), false);
-        placed.push({ x: sx, z: sz, r: 15 });
+        buildSkyscraper(getChunk(sx, sz), sx, sy, sz, Math.floor(rng() * 4) * (pi / 2), rng(42, 68), false);
+        placed.push({ x: sx, z: sz, r: 18 });
         infillCount++;
       }
     }
 
-    const step = 34.0;
+    const step = 92.0;
     const bgPool = ['duplex', 'villa', 'warehouse', 'turret', 'shop', 'park', 'skyscraper'];
-    for (let gx = -280; gx <= 280; gx += step) {
-      for (let gz = -270; gz <= 270; gz += step) {
-        const bx = gx + rng(-6.5, 6.5);
-        const bz = gz + rng(-6.5, 6.5);
-        if (Math.hypot(bx, bz) > 295) continue;
-        if (isInCanal(bx, bz, 6.5)) continue;
-        if (Math.hypot(bx - 14, bz + 168) < 26) continue;
-        if (rng() > 0.44) continue;
+    for (let gx = -960; gx <= 960; gx += step) {
+      for (let gz = -960; gz <= 960; gz += step) {
+        const bx = gx + rng(-16, 16);
+        const bz = gz + rng(-16, 16);
+        if (Math.hypot(bx, bz) > 1020) continue;
+        if (isInCanal(bx, bz, 12)) continue;
+        if (Math.hypot(bx - 185, bz + 630) < 36) continue;
+        if (rng() > 0.36) continue;
 
         const q = track.sampleClosest(v(bx, 0, bz));
-        if (q.absLateral < SIDEWALK_OUTER + 15.5) continue;
+        if (q.absLateral < SIDEWALK_OUTER + 20) continue;
 
-        const isCenter = Math.hypot(bx, bz) < 110;
-        const type = isCenter && rng() < 0.25 ? 'skyscraper' : pick(bgPool);
+        const isCenter = Math.hypot(bx, bz) < 380;
+        const type = isCenter && rng() < 0.28 ? 'skyscraper' : pick(bgPool);
         const fp = FOOTPRINTS[type];
         const yaw = Math.floor(rng() * 4) * (pi / 2) + rng(-0.08, 0.08);
-        const radius = Math.hypot(fp.w, fp.d) * 0.5;
+        const radius = Math.hypot(fp.w, fp.d) * 0.52;
 
-        if (!overlapsExisting(bx, bz, radius) && isFootprintClear(bx, bz, fp.w, fp.d, yaw, SIDEWALK_OUTER + 12.5)) {
+        if (!overlapsExisting(bx, bz, radius) && isFootprintClear(bx, bz, fp.w, fp.d, yaw, SIDEWALK_OUTER + 15)) {
           const by = track.groundHeightAt(bx, bz, q.index);
           placeArchetype(type, bx, by, bz, yaw, false);
           placed.push({ x: bx, z: bz, r: radius });
@@ -1125,52 +1126,44 @@ export function buildCity(ink, track) {
         registerCollider(tp.x, tp.z, 1.5, 1.5, 0);
       }
 
-      // Striped wooden street-circuit barricades + paved cross-street aprons, lush hedges & parked town cars in gaps!
-      for (const side of [-1, 1]) {
-        const bp = s.pos.clone().addScaledVector(s.right, side * (CORRIDOR_LIMIT - 0.5));
-        if (isInCanal(bp.x, bp.z, 3.0)) continue;
-        if (!overlapsExisting(bp.x, bp.z, 3.6)) {
-          const by = track.groundHeightAt(bp.x, bp.z, i);
-          const barG = ink.group(chunk, bp.x, by, bp.z);
-          barG.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
-          // Varied realistic side-lot fills: white stone plaza apron, lush green grass garden parklet, or warm gravel courtyard!
-          const lotStyle = (i / 12 + (side > 0 ? 1 : 0)) % 3;
-          if (lotStyle === 0) {
-            // Crisp white/ivory paved stone courtyard with low curbing
-            ink.box(barG, 'ede6d6/bdb39e', side * 2.5, 0.08, 0, 13.5, 0.16, 11.2, 0.44, ink.kind.stone);
-          } else if (lotStyle === 1) {
-            // Lush green bordered grass parklet with shade tree & shrubs!
-            ink.box(barG, '8bb869/4f7d41', side * 2.8, 0.10, 0, 14.0, 0.20, 11.8, 0.48, ink.kind.earth);
-            ink.cyl(barG, '8e5d38/59341d', side * 5.8, 1.8, -3.2, 0.22, 0.34, 3.4, 6, 0.75, ink.kind.bark);
-            ink.oval(barG, pick(['6da86f/3b6e49', '88b86d/4d7d43', 'd9a94e/9e6a23']), side * 5.8, 4.3, -3.2, 2.2, 2.4, 2.2, 0.85, null, ink.kind.wax, 10);
-            ink.oval(barG, '6aa167/3a6b42', side * 4.5, 0.9, 3.4, 1.6, 1.1, 1.6, 0.78, null, ink.kind.wax, 8);
-          } else {
-            // Warm terracotta cobble/gravel court + cypress trees!
-            ink.box(barG, 'd8be96/a38357', side * 2.5, 0.08, 0, 13.5, 0.16, 11.2, 0.44, ink.kind.earth);
-            ink.oval(barG, '4e825a/2a543c', side * 6.0, 3.1, 3.5, 1.0, 3.2, 1.0, 0.82, null, ink.kind.wax, 8);
-            ink.oval(barG, '5a8c67/2f5c43', side * 6.0, 2.7, -3.5, 0.9, 2.6, 0.9, 0.82, null, ink.kind.wax, 8);
-          }
-          // Wooden sawhorse legs + red/cream striped barrier plank
-          ink.box(barG, '9e6638/613a1d', 0, 0.65, -2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);
-          ink.box(barG, '9e6638/613a1d', 0, 0.65, 2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);
-          for (let st = -2; st <= 2; st++) {
-            const col = Math.abs(st) % 2 === 0 ? 'df533c/9c222e' : 'f6eedb/cfc2a8';
-            ink.box(barG, col, 0, 1.05, st * 1.15, 0.22, 0.58, 1.15, 0.78, ink.kind.wax);
-          }
-          // Flanking manicured crayon hedgerows & occasional parked side-street car behind the barricade!
-          if (i % 24 === 0) {
-            ink.box(barG, '6aa167/3a6b42', side * 1.6, 0.72, -4.4, 2.2, 1.25, 2.8, 0.72, ink.kind.wax);
-            ink.box(barG, '7db56e/477a45', side * 1.6, 0.72, 4.4, 2.2, 1.25, 2.8, 0.72, ink.kind.wax);
-          } else if (i % 36 === 12) {
-            const pCol = pick(['8bb5cf/537c9c', 'df9e9a/a35c5c', 'dfb870/a67c3b', '8ec4b4/548a7e']);
-            const pc = ink.group(barG, side * 4.4, 0.18, 0);
-            pc.rotation.y = (i % 2 === 0 ? 0.15 : -0.15);
-            ink.box(pc, pCol, 0, 0.85, 0, 2.4, 0.92, 4.8, 0.85, ink.kind.wax);
-            ink.box(pc, pCol, 0, 1.62, -0.25, 2.0, 0.78, 2.5, 0.82, ink.kind.wax);
-            ink.box(pc, '5ea8a6/2b5e66', 0, 1.60, -0.25, 2.08, 0.52, 2.2, 0.7, ink.kind.enamel);
-            for (const wx of [-1.15, 1.15]) {
-              for (const wz of [-1.45, 1.45]) {
-                ink.cyl(pc, '38303a/1f1920', wx, 0.45, wz, 0.45, 0.45, 0.35, 10, 0.8, ink.kind.ink).rotation.z = pi / 2;
+      // Striped wooden street-circuit barricades + trees/hedges in side-lot gaps (NO flat boxes sticking out of sloped ground!)
+      if (i > 18 && i < N - 18 && i % 24 === 0) {
+        for (const side of [-1, 1]) {
+          const bp = s.pos.clone().addScaledVector(s.right, side * (CORRIDOR_LIMIT - 0.5));
+          if (isInCanal(bp.x, bp.z, 3.0)) continue;
+          if (!overlapsExisting(bp.x, bp.z, 3.6)) {
+            const by = track.groundHeightAt(bp.x, bp.z, i);
+            const barG = ink.group(chunk, bp.x, by, bp.z);
+            barG.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
+            const lotStyle = (i / 24 + (side > 0 ? 1 : 0)) % 3;
+            if (lotStyle === 1) {
+              ink.cyl(barG, '8e5d38/59341d', side * 5.8, 1.8, -3.2, 0.22, 0.34, 3.4, 6, 0.75, ink.kind.bark);
+              ink.oval(barG, pick(['6da86f/3b6e49', '88b86d/4d7d43', 'd9a94e/9e6a23']), side * 5.8, 4.3, -3.2, 2.2, 2.4, 2.2, 0.85, null, ink.kind.wax, 10);
+              ink.oval(barG, '6aa167/3a6b42', side * 4.5, 0.9, 3.4, 1.6, 1.1, 1.6, 0.78, null, ink.kind.wax, 8);
+            } else if (lotStyle === 2) {
+              ink.oval(barG, '4e825a/2a543c', side * 6.0, 3.1, 3.5, 1.0, 3.2, 1.0, 0.82, null, ink.kind.wax, 8);
+              ink.oval(barG, '5a8c67/2f5c43', side * 6.0, 2.7, -3.5, 0.9, 2.6, 0.9, 0.82, null, ink.kind.wax, 8);
+            }
+            ink.box(barG, '9e6638/613a1d', 0, 0.65, -2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);
+            ink.box(barG, '9e6638/613a1d', 0, 0.65, 2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);
+            for (let st = -2; st <= 2; st++) {
+              const col = Math.abs(st) % 2 === 0 ? 'df533c/9c222e' : 'f6eedb/cfc2a8';
+              ink.box(barG, col, 0, 1.05, st * 1.15, 0.22, 0.58, 1.15, 0.78, ink.kind.wax);
+            }
+            if (i % 48 === 0) {
+              ink.box(barG, '6aa167/3a6b42', side * 1.6, 0.72, -4.4, 2.2, 1.25, 2.8, 0.72, ink.kind.wax);
+              ink.box(barG, '7db56e/477a45', side * 1.6, 0.72, 4.4, 2.2, 1.25, 2.8, 0.72, ink.kind.wax);
+            } else if (i % 72 === 24) {
+              const pCol = pick(['8bb5cf/537c9c', 'df9e9a/a35c5c', 'dfb870/a67c3b', '8ec4b4/548a7e']);
+              const pc = ink.group(barG, side * 4.4, 0.18, 0);
+              pc.rotation.y = (i % 2 === 0 ? 0.15 : -0.15);
+              ink.box(pc, pCol, 0, 0.85, 0, 2.4, 0.92, 4.8, 0.85, ink.kind.wax);
+              ink.box(pc, pCol, 0, 1.62, -0.25, 2.0, 0.78, 2.5, 0.82, ink.kind.wax);
+              ink.box(pc, '5ea8a6/2b5e66', 0, 1.60, -0.25, 2.08, 0.52, 2.2, 0.7, ink.kind.enamel);
+              for (const wx of [-1.15, 1.15]) {
+                for (const wz of [-1.45, 1.45]) {
+                  ink.cyl(pc, '38303a/1f1920', wx, 0.45, wz, 0.45, 0.45, 0.35, 10, 0.8, ink.kind.ink).rotation.z = pi / 2;
+                }
               }
             }
           }
@@ -1178,8 +1171,8 @@ export function buildCity(ink, track) {
       }
     }
 
-    // Grounded Festive Bunting Strings: every string ties directly into solid left & right sidewalk poles!
-    for (const bi of [16, 38, 265, 298, 330]) {
+    // Grounded Festive Bunting Strings spaced across the 6.3km Grand Circuit!
+    for (const bi of [22, 58, 240, 480, 720, 960, 1180, 1340]) {
       const s = samplesAt(track, bi);
       const bg = ink.group(cityRoot);
       bg.position.copy(s.pos);
@@ -1225,7 +1218,7 @@ export function buildCity(ink, track) {
   {
     const N = track.samples.length;
     const propTypes = ['crates', 'cones', 'cafe', 'fence'];
-    for (let i = 10; i < N - 10; i += 14) {
+    for (let i = 20; i < N - 20; i += 18) {
       const s = samplesAt(track, i);
       if (s.isBridge) continue;
       // Avoid crowding directly around Start Archway or ramp decks

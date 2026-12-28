@@ -41,6 +41,7 @@ import { createAudioEngine } from './audio.js';
 import { createHud } from './hud.js';
 import { createMultiplayerClient, sanitizeRoomCode } from './net.js';
 import { createMultiplayerUi } from './mp_ui.js';
+import { createTrailerDirector } from './trailer.js';
 
 async function boot() {
   const glCanvas = document.getElementById('gl-canvas');
@@ -196,7 +197,7 @@ async function boot() {
     trafficCars = [];
   }
 
-  // Spread 12 everyday civilian cars cleanly across ALL 4 LANES of the 31m wide boulevard!
+  // Spread 32 everyday civilian cars cleanly across ALL 4 LANES of the 4x-length 31m wide boulevard!
   function spawnCityTraffic() {
     clearTraffic();
     const N = track.samples.length;
@@ -206,7 +207,7 @@ async function boot() {
       { dir: -1, lat: -4.0, speed: 27 },  // Inner left oncoming fast lane
       { dir: -1, lat: -11.2, speed: 22 }, // Outer left oncoming lane
     ];
-    const count = 12;
+    const count = 32;
     for (let i = 0; i < count; i++) {
       const ls = laneSpec[i % laneSpec.length];
       const sampleIdx = Math.floor(((i + 0.4) / count) * N + 22) % N;
@@ -250,12 +251,12 @@ async function boot() {
 
     const N = track.samples.length;
     const gridSlots = [
-      { idx: (N - 5) % N, lat: -6.4 },
-      { idx: (N - 8) % N, lat: 6.4 },
+      { idx: (N - 3) % N, lat: -6.4 },
+      { idx: (N - 5) % N, lat: 6.4 },
+      { idx: (N - 7) % N, lat: -6.4 },
+      { idx: (N - 9) % N, lat: 6.4 },
       { idx: (N - 11) % N, lat: -6.4 },
-      { idx: (N - 14) % N, lat: 6.4 },
-      { idx: (N - 17) % N, lat: -6.4 },
-      { idx: (N - 20) % N, lat: 6.4 },
+      { idx: (N - 13) % N, lat: 6.4 },
     ];
 
     if (mpActive && mpMatchConfig && mode !== 'title') {
@@ -305,11 +306,11 @@ async function boot() {
 
       if (!freeDrive && mpMatchConfig.fillAI) {
         const aiProfiles = [
-          { topSpeed: 70.5, laneOffset: -6.8, lookAhead: 20 },
-          { topSpeed: 68.5, laneOffset: 6.4, lookAhead: 19 },
-          { topSpeed: 66.8, laneOffset: -3.0, lookAhead: 19 },
-          { topSpeed: 65.0, laneOffset: 3.4, lookAhead: 18 },
-          { topSpeed: 63.2, laneOffset: 0.0, lookAhead: 17 },
+          { topSpeed: 70.5, laneOffset: -6.8, lookAhead: 11 },
+          { topSpeed: 68.5, laneOffset: 6.4, lookAhead: 11 },
+          { topSpeed: 66.8, laneOffset: -3.0, lookAhead: 10 },
+          { topSpeed: 65.0, laneOffset: 3.4, lookAhead: 10 },
+          { topSpeed: 63.2, laneOffset: 0.0, lookAhead: 9 },
         ];
         const usedSlots = new Set(roster.map((_, i) => i % gridSlots.length));
         const rivalPresets = CAR_PRESETS.filter((_, i) => i !== selectedCarIdx);
@@ -347,7 +348,7 @@ async function boot() {
     const playerPreset = CAR_PRESETS[selectedCarIdx];
     const rivalPresets = CAR_PRESETS.filter((_, i) => i !== selectedCarIdx).slice(0, 5);
 
-    const playerSlot = freeDrive || mode === 'title' ? { idx: (N - 6) % N, lat: 0 } : gridSlots[5];
+    const playerSlot = freeDrive || mode === 'title' ? { idx: (N - 4) % N, lat: 0 } : gridSlots[5];
     const pState = createCarState({
       id: 0,
       name: playerPreset.name,
@@ -365,11 +366,11 @@ async function boot() {
 
     if (!freeDrive && mode !== 'title') {
       const aiProfiles = [
-        { topSpeed: 70.5, laneOffset: -6.8, lookAhead: 20 },
-        { topSpeed: 68.5, laneOffset: 6.4, lookAhead: 19 },
-        { topSpeed: 66.8, laneOffset: -3.0, lookAhead: 19 },
-        { topSpeed: 65.0, laneOffset: 3.4, lookAhead: 18 },
-        { topSpeed: 63.2, laneOffset: 0.0, lookAhead: 17 },
+        { topSpeed: 70.5, laneOffset: -6.8, lookAhead: 11 },
+        { topSpeed: 68.5, laneOffset: 6.4, lookAhead: 11 },
+        { topSpeed: 66.8, laneOffset: -3.0, lookAhead: 10 },
+        { topSpeed: 65.0, laneOffset: 3.4, lookAhead: 10 },
+        { topSpeed: 63.2, laneOffset: 0.0, lookAhead: 9 },
       ];
       for (let i = 0; i < 5; i++) {
         const slot = gridSlots[i];
@@ -901,6 +902,7 @@ async function boot() {
       const aiContext = {
         pickups: weapons.pickups,
         traps: weapons.traps,
+        trafficCars,
         playerProgress: player ? player.raceProgress : 0,
         freeDrive,
         totalLaps: activeTotalLaps,
@@ -1244,7 +1246,11 @@ async function boot() {
       showRivalMarkers: settings.rivalMarkers,
       totalLaps: activeTotalLaps,
     });
+
+    if (trailerDirector) trailerDirector.update(rawDt);
   }
+
+  let trailerDirector = null;
 
   window.__crayonRally = {
     startRace: () => startSession(false),
@@ -1281,9 +1287,27 @@ async function boot() {
       }
     },
     fireItem: (back = false) => firePlayerItem(back),
+    teleportToU: (uVal, lat = 0, speed = 0) => {
+      if (!player) return;
+      const N = track.samples.length;
+      const idx = Math.floor(((uVal % 1) + 1) % 1 * N) % N;
+      const s = track.samples[idx];
+      player.pos.copy(s.pos).addScaledVector(s.right, lat);
+      player.pos.y = s.pos.y + lat * s.right.y;
+      player.yaw = Math.atan2(s.tangent.x, s.tangent.z);
+      player.vf = speed;
+      player.vl = 0;
+      player.airY = 0;
+      player.airVy = 0;
+      player.trackIdx = idx;
+      cameraRig.snapToPlayer(player, settings.baseFov);
+    },
     get state() {
       return {
         mode,
+        mapId: selectedMapId,
+        trackLen: Math.round(track.totalLen),
+        pickupCount: weapons?.pickups?.length || 0,
         mpActive,
         roomCode: net.room?.code || null,
         roomPublic: net.room?.isPublic ?? null,
@@ -1310,7 +1334,77 @@ async function boot() {
   } else if (urlParams.get('preview') === 'cliff') {
     loadMap('canyon');
     startSession(true);
-    window.__crayonRally.teleportToCliff();
+    window.__crayonRally.teleportToU(0.245, 0, 0);
+  } else if (urlParams.get('preview') === 'pickups') {
+    loadMap('bellview');
+    startSession(true);
+    window.__crayonRally.teleportToU(0.0415, 0, 0);
+  } else if (urlParams.get('preview') === 'frostpine') {
+    loadMap('frostpine');
+    startSession(true);
+    window.__crayonRally.teleportToU(0.1615, 0, 0);
+  } else if (urlParams.get('preview') === 'leaktest') {
+    loadMap('canyon');
+    loadMap('frostpine');
+    loadMap('bellview');
+    startSession(true);
+    window.__crayonRally.teleportToU(0.0415, 0, 0);
+  } else if (urlParams.get('preview') === 'racegrid') {
+    loadMap('bellview');
+    startSession(false);
+  } else if (urlParams.get('trailer') === '1') {
+    trailerDirector = createTrailerDirector({
+      glCanvas,
+      hudCanvas,
+      audio,
+      getTrack: () => track,
+      getCars: () => cars,
+      getPlayer: () => player,
+      loadMap: id => loadMap(id),
+      setCar: idx => { selectedCarIdx = idx; ui.updateCarStatsUI(idx); },
+      setWeather: idx => applyWeather(idx),
+      startRaceImmediate: () => {
+        startSession(false, false);
+        mode = 'racing';
+        countdownTimer = 0;
+        document.getElementById('top-toolbar')?.classList.add('hidden');
+      },
+      startFreeDriveImmediate: () => {
+        startSession(true, false);
+        document.getElementById('top-toolbar')?.classList.add('hidden');
+      },
+      placeCarAtU: (car, uVal, lat = 0, speed = 58) => {
+        if (!car) return;
+        const N = track.samples.length;
+        const idx = Math.floor(((uVal % 1) + 1) % 1 * N) % N;
+        const s = track.samples[idx];
+        car.pos.copy(s.pos).addScaledVector(s.right, lat);
+        car.pos.y = s.pos.y + lat * s.right.y;
+        car.yaw = Math.atan2(s.tangent.x, s.tangent.z);
+        car.vf = speed;
+        car.vl = 0;
+        car.airY = 0;
+        car.airVy = 0;
+        car.trackIdx = idx;
+        if (car.isPlayer) cameraRig.snapToPlayer(car, settings.baseFov);
+      },
+      giveItemOnly: itemId => {
+        if (player) {
+          player.rouletteTimer = 0;
+          player.heldItem = itemId;
+          player.itemAmmo = ITEMS[itemId]?.uses || 1;
+        }
+      },
+      giveAndFireItem: (itemId, backward = false) => {
+        if (player) {
+          player.rouletteTimer = 0;
+          player.heldItem = itemId;
+          player.itemAmmo = ITEMS[itemId]?.uses || 1;
+          firePlayerItem(backward);
+        }
+      },
+    });
+    trailerDirector.start();
   }
 
   requestAnimationFrame(frame);

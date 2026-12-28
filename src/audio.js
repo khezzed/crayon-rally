@@ -18,6 +18,7 @@ function makeSoftClipCurve(amount = 2.4) {
 export function createAudioEngine() {
   let ctx = null;
   let master = null;
+  let recordDest = null;
   let sfxBus = null;
   let musicBus = null;
 
@@ -94,6 +95,10 @@ export function createAudioEngine() {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.48 * masterVol;
     master.connect(ctx.destination);
+    if (typeof ctx.createMediaStreamDestination === 'function') {
+      recordDest = ctx.createMediaStreamDestination();
+      master.connect(recordDest);
+    }
 
     sfxBus = ctx.createGain();
     sfxBus.gain.value = 1.0;
@@ -549,5 +554,6 @@ export function createAudioEngine() {
         setTimeout(() => tone(f, 0.26, 'triangle', 0.25), idx * 105);
       });
     },
+    getRecordStream: () => (recordDest ? recordDest.stream : null),
   };
 }

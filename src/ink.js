@@ -57,7 +57,7 @@ export async function createInkEngine(canvas) {
 
   const scene = new T.Scene();
   const overlayScene = new T.Scene();
-  const camera = new T.PerspectiveCamera(46, 16 / 9, 0.25, 620);
+  const camera = new T.PerspectiveCamera(46, 16 / 9, 0.25, 2800);
 
   const shadowSize = 2048;
   const shadowSpan = 48;

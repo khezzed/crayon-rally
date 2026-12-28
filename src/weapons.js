@@ -103,131 +103,113 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   const root = ink.group(ink.scene);
   const pickupRoot = ink.group(ink.overlayScene);
 
-  // ---- 1. True WYSIWYG 3D Stationery Power-Up Pickups — strictly 3 cleanly spaced items per row! ----
-  // Every floating pickup shows the EXACT item it grants: Pencil, Paper Airplane, Paperclip, Pink Eraser, or Highlighter!
+  // ---- 1. OPAQUE Cartoony 3D Stationery Power-Up Pickups — STRICTLY 3 cleanly spaced items per row! ----
+  // Placed directly in `root` (`ink.scene`) with opaque crayon materials & bold comic ink outlines (zero transparency, zero ground clipping!).
+  // Spread across 8 widely spaced zones (~800m apart on 4x-length grand circuits) so rows NEVER cluster!
   const pickups = [];
   const rowZones = [
-    { u: 0.075, items: [
-      { lat: -10.2, id: 'plane' },
-      { lat:   0.0, id: 'pencil' },
-      { lat:  10.2, id: 'shield' },
-    ] },
-    { u: 0.295, items: [
-      { lat: -10.2, id: 'eraser' },
-      { lat:   0.0, id: 'highlighter' },
-      { lat:  10.2, id: 'pencil' },
-    ] },
-    { u: 0.500, items: [
-      { lat: -10.2, id: 'highlighter' },
-      { lat:   0.0, id: 'shield' },
-      { lat:  10.2, id: 'plane' },
-    ] },
-    { u: 0.715, items: [
-      { lat: -10.2, id: 'pencil' },
-      { lat:   0.0, id: 'eraser' },
-      { lat:  10.2, id: 'highlighter' },
-    ] },
-    { u: 0.895, items: [
-      { lat: -10.2, id: 'shield' },
-      { lat:   0.0, id: 'plane' },
-      { lat:  10.2, id: 'eraser' },
-    ] },
+    { u: 0.045, items: [{ lat: -10.2, id: 'plane' },       { lat: 0.0, id: 'pencil' },      { lat: 10.2, id: 'shield' }] },
+    { u: 0.165, items: [{ lat: -10.2, id: 'eraser' },      { lat: 0.0, id: 'highlighter' }, { lat: 10.2, id: 'pencil' }] },
+    { u: 0.295, items: [{ lat: -10.2, id: 'highlighter' }, { lat: 0.0, id: 'shield' },      { lat: 10.2, id: 'plane' }] },
+    { u: 0.420, items: [{ lat: -10.2, id: 'pencil' },      { lat: 0.0, id: 'eraser' },      { lat: 10.2, id: 'highlighter' }] },
+    { u: 0.545, items: [{ lat: -10.2, id: 'shield' },      { lat: 0.0, id: 'plane' },       { lat: 10.2, id: 'eraser' }] },
+    { u: 0.670, items: [{ lat: -10.2, id: 'pencil' },      { lat: 0.0, id: 'highlighter' }, { lat: 10.2, id: 'shield' }] },
+    { u: 0.795, items: [{ lat: -10.2, id: 'eraser' },      { lat: 0.0, id: 'plane' },       { lat: 10.2, id: 'pencil' }] },
+    { u: 0.915, items: [{ lat: -10.2, id: 'highlighter' }, { lat: 0.0, id: 'shield' },      { lat: 10.2, id: 'eraser' }] },
   ];
 
-  const groundHaloGeo = new T.RingGeometry(1.15, 1.62, 22);
+  const groundHaloGeo = new T.RingGeometry(1.18, 1.72, 24);
   groundHaloGeo.rotateX(-pi / 2);
+  const groundShadowGeo = new T.CircleGeometry(1.14, 22);
+  groundShadowGeo.rotateX(-pi / 2);
+  const UP_VEC = v(0, 1, 0);
 
-  // Build an unmistakable, slightly semi-transparent 3D stationery model for each pickup type!
+  // Build a bold, OPAQUE, chunky cartoony hand-inked 3D stationery model for each pickup type!
+  // All parts kept comfortably within ±1.72m vertically around local y=0 so hovering at y=2.75 NEVER clips the ground!
   function buildPickupVisual(itemId, parent) {
     const g = ink.group(parent);
 
     if (itemId === 'pencil') {
-      // Classic #2 Yellow Wooden Pencil tilted heroically at 36°!
+      // Chunky Cartoony #2 Yellow Wooden Pencil tilted diagonally for an iconic comic silhouette!
       const tilt = ink.group(g);
-      tilt.rotation.set(0.32, 0, -0.58);
-      tilt.scale.setScalar(1.85);
-      const barrel = ink.cyl(tilt, 'f7cc45/ba7d1d', 0, 0, 0, 0.28, 0.28, 2.35, 6, 1.0, ink.kind.wax, null, true);
+      tilt.rotation.set(0.42, 0, -0.48);
+      tilt.scale.setScalar(1.36);
+      const barrel = ink.cyl(tilt, 'ffd92e/c47d12', 0, 0, 0, 0.38, 0.38, 2.05, 6, 1.75, ink.kind.wax);
       barrel.rotation.x = pi / 2;
-      const cone = ink.cyl(tilt, 'edd4a4/b89154', 0, 0, 1.54, 0.04, 0.28, 0.78, 6, 0.95, ink.kind.wood, null, true);
+      const cone = ink.cyl(tilt, 'fae0b4/ba8c4e', 0, 0, 1.38, 0.05, 0.38, 0.72, 6, 1.65, ink.kind.wood);
       cone.rotation.x = pi / 2;
-      const tip = ink.cyl(tilt, '38303a/1e1920', 0, 0, 1.98, 0.01, 0.11, 0.28, 6, 0.9, ink.kind.ink, null, true);
+      const tip = ink.cyl(tilt, '2b2430/141018', 0, 0, 1.78, 0.01, 0.14, 0.28, 6, 1.60, ink.kind.ink);
       tip.rotation.x = pi / 2;
-      const fer = ink.cyl(tilt, 'dce0ea/9aa2b5', 0, 0, -1.30, 0.29, 0.29, 0.32, 8, 0.88, ink.kind.porcelain, null, true);
+      const fer = ink.cyl(tilt, 'e8edf7/9aa4b8', 0, 0, -1.18, 0.40, 0.40, 0.36, 8, 1.60, ink.kind.porcelain);
       fer.rotation.x = pi / 2;
-      const er = ink.cyl(tilt, 'f0829c/b04661', 0, 0, -1.62, 0.28, 0.28, 0.40, 8, 0.92, ink.kind.wax, null, true);
+      const er = ink.cyl(tilt, 'ff6e96/b83358', 0, 0, -1.54, 0.39, 0.39, 0.46, 8, 1.70, ink.kind.wax);
       er.rotation.x = pi / 2;
-      return { g, haloCol: 'fae170/d99b2a' };
+      return { g, haloCol: 'ffd92e/c47d12' };
     }
 
     if (itemId === 'plane') {
-      // Crisp Origami Paper Airplane hovering & banked cleanly in flight!
+      // Crisp Cartoony Folded Origami Paper Airplane with bold red racing stripe & teal wing tips!
       const tilt = ink.group(g);
-      tilt.rotation.set(-0.18, 0, 0.16);
-      tilt.scale.setScalar(1.65);
+      tilt.rotation.set(-0.20, 0, 0.16);
+      tilt.scale.setScalar(1.42);
       const wingPos = [
-        0, 0.12, 1.95,  -1.75, 0.08, -1.25,  -0.22, 0.02, -1.05,
-        0, 0.12, 1.95,   0.22, 0.02, -1.05,   1.75, 0.08, -1.25,
-        0, 0.12, 1.95,  -0.22, 0.02, -1.05,   0, -0.55, -0.95,
-        0, 0.12, 1.95,   0, -0.55, -0.95,     0.22, 0.02, -1.05,
+        0, 0.14, 1.78,  -1.70, 0.08, -1.16,  -0.22, 0.02, -0.96,
+        0, 0.14, 1.78,   0.22, 0.02, -0.96,   1.70, 0.08, -1.16,
+        0, 0.14, 1.78,  -0.22, 0.02, -0.96,   0, -0.56, -0.88,
+        0, 0.14, 1.78,   0, -0.56, -0.88,     0.22, 0.02, -0.96,
       ];
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(wingPos, 3));
       geo.computeVertexNormals();
-      ink.paint(geo, 'faf4e4/cfc2a8', tilt, 1.15, ink.kind.porcelain, null, true);
-      ink.box(tilt, 'df533c/9c222e', 0, 0.15, 0.25, 0.30, 0.07, 1.75, 0.85, ink.kind.wax, null, true);
-      ink.box(tilt, '4db3a3/226b76', -1.18, 0.11, -0.82, 0.62, 0.06, 0.78, 0.8, ink.kind.wax, null, true);
-      ink.box(tilt, '4db3a3/226b76', 1.18, 0.11, -0.82, 0.62, 0.06, 0.78, 0.8, ink.kind.wax, null, true);
-      return { g, haloCol: '5ce0cc/227d80' };
+      ink.paint(geo, 'fffdf5/d6cbb2', tilt, 1.80, ink.kind.porcelain);
+      ink.box(tilt, 'f04230/9c2028', 0, 0.18, 0.22, 0.36, 0.09, 1.65, 1.55, ink.kind.wax);
+      ink.box(tilt, '38ccb4/1b6e73', -1.12, 0.14, -0.74, 0.66, 0.08, 0.74, 1.50, ink.kind.wax);
+      ink.box(tilt, '38ccb4/1b6e73', 1.12, 0.14, -0.74, 0.66, 0.08, 0.74, 1.50, ink.kind.wax);
+      return { g, haloCol: '47dbbf/1d787a' };
     }
 
     if (itemId === 'shield') {
-      // Iconic Giant Sculpted Bent-Wire Paperclip standing upright!
+      // Iconic Chunky Cartoony Cobalt-Blue Bent-Wire Paperclip (cleanly centered, zero ground clipping!)
       const clip = ink.group(g);
-      clip.rotation.z = -0.22;
-      clip.scale.setScalar(1.72);
-      const cCol = '6c8be6/35498f';
-      const wireR = 0.135;
-      // Outer left & right straight wires
-      ink.cyl(clip, cCol, -0.58, 0.05, 0, wireR, wireR, 2.05, 8, 0.9, ink.kind.enamel, null, true);
-      ink.cyl(clip, cCol,  0.58, 0.22, 0, wireR, wireR, 1.75, 8, 0.9, ink.kind.enamel, null, true);
-      // Inner left & right straight wires
-      ink.cyl(clip, cCol, -0.26, 0.15, 0, wireR, wireR, 1.55, 8, 0.9, ink.kind.enamel, null, true);
-      ink.cyl(clip, cCol,  0.26, -0.10, 0, wireR, wireR, 1.10, 8, 0.9, ink.kind.enamel, null, true);
-      // Top outer U-bend arch
-      const topArch = ink.paint(new T.TorusGeometry(0.58, wireR, 7, 16, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
-      topArch.position.set(0, 1.08, 0);
-      // Bottom outer U-bend arch
-      const botArch = ink.paint(new T.TorusGeometry(0.42, wireR, 7, 16, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
+      clip.rotation.z = -0.18;
+      clip.scale.setScalar(1.20);
+      const cCol = '5788ff/284299';
+      const wireR = 0.19;
+      ink.cyl(clip, cCol, -0.58, 0.02, 0, wireR, wireR, 1.68, 8, 1.70, ink.kind.wax);
+      ink.cyl(clip, cCol,  0.58, 0.16, 0, wireR, wireR, 1.42, 8, 1.70, ink.kind.wax);
+      ink.cyl(clip, cCol, -0.26, 0.10, 0, wireR, wireR, 1.28, 8, 1.70, ink.kind.wax);
+      ink.cyl(clip, cCol,  0.26, -0.08, 0, wireR, wireR, 0.94, 8, 1.70, ink.kind.wax);
+      const topArch = ink.paint(new T.TorusGeometry(0.58, wireR, 8, 16, pi), cCol, clip, 1.70, ink.kind.wax);
+      topArch.position.set(0, 0.86, 0);
+      const botArch = ink.paint(new T.TorusGeometry(0.42, wireR, 8, 16, pi), cCol, clip, 1.70, ink.kind.wax);
       botArch.rotation.z = pi;
-      botArch.position.set(-0.16, -0.96, 0);
-      // Top inner U-bend arch
-      const midArch = ink.paint(new T.TorusGeometry(0.26, wireR, 7, 14, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
-      midArch.position.set(0, 0.90, 0);
-      return { g, haloCol: '758ce8/3c4c96' };
+      botArch.position.set(-0.16, -0.78, 0);
+      const midArch = ink.paint(new T.TorusGeometry(0.26, wireR, 8, 14, pi), cCol, clip, 1.70, ink.kind.wax);
+      midArch.position.set(0, 0.72, 0);
+      return { g, haloCol: '618bff/2e479c' };
     }
 
     if (itemId === 'eraser') {
-      // Chunky Two-Tone Classic Pink & Sky-Blue Rubber Eraser with Paper Sleeve!
+      // Chunky Cartoony Bubble-Pink & Sky-Blue Rubber Eraser Block with Cream Paper Sleeve!
       const tilt = ink.group(g);
-      tilt.rotation.set(0.32, 0, -0.28);
-      tilt.scale.setScalar(1.68);
-      ink.box(tilt, 'f27996/b53c5d', 0, 0, 0.52, 1.55, 0.68, 1.45, 1.0, ink.kind.wax, null, true);
-      ink.box(tilt, '6ca8db/376594', 0, 0, -0.68, 1.55, 0.68, 0.95, 1.0, ink.kind.wax, null, true);
-      ink.box(tilt, 'faf3e1/cfc2a8', 0, 0, -0.08, 1.62, 0.74, 0.56, 0.9, ink.kind.porcelain, null, true);
-      return { g, haloCol: 'f27996/b53c5d' };
+      tilt.rotation.set(0.32, 0, -0.26);
+      tilt.scale.setScalar(1.40);
+      ink.box(tilt, 'ff6996/b82f57', 0, 0, 0.50, 1.60, 0.80, 1.38, 1.75, ink.kind.wax);
+      ink.box(tilt, '57a6f0/265b94', 0, 0, -0.64, 1.60, 0.80, 0.92, 1.75, ink.kind.wax);
+      ink.box(tilt, 'fffcf0/cfc2a8', 0, 0, -0.08, 1.70, 0.88, 0.56, 1.65, ink.kind.porcelain);
+      return { g, haloCol: 'ff6e99/b82f57' };
     }
 
-    // 'highlighter' — Chunky Neon-Yellow Chisel-Tip Highlighter Marker!
+    // 'highlighter' — Chunky Cartoony Electric-Yellow Chisel-Tip Highlighter Marker!
     const tilt = ink.group(g);
-    tilt.rotation.set(0.28, 0, -0.52);
-    tilt.scale.setScalar(1.72);
-    ink.box(tilt, 'fff04a/d4971a', 0, 0, -0.15, 0.92, 0.52, 2.05, 1.0, ink.kind.enamel, null, true);
-    ink.box(tilt, 'faf4e4/cfc2a8', 0, 0, 0.98, 0.84, 0.46, 0.34, 0.9, ink.kind.porcelain, null, true);
-    ink.box(tilt, '38303a/1e1920', 0, 0, -1.28, 0.94, 0.54, 0.36, 0.9, ink.kind.ink, null, true);
-    // Glowing angled chisel nib
-    const nib = ink.box(tilt, 'fff666/e8a81c', 0, 0.04, 1.32, 0.58, 0.24, 0.44, 0.92, ink.kind.enamel, null, true);
+    tilt.rotation.set(0.30, 0, -0.46);
+    tilt.scale.setScalar(1.40);
+    ink.box(tilt, 'fff536/d4971a', 0, 0, -0.14, 1.02, 0.64, 1.88, 1.75, ink.kind.enamel);
+    ink.box(tilt, 'fffcf0/cfc2a8', 0, 0, 0.88, 0.94, 0.58, 0.36, 1.65, ink.kind.porcelain);
+    ink.box(tilt, '302736/16111a', 0, 0, -1.18, 1.06, 0.66, 0.38, 1.65, ink.kind.ink);
+    const nib = ink.box(tilt, 'fff95c/e8a81c', 0, 0.06, 1.22, 0.66, 0.30, 0.44, 1.65, ink.kind.enamel);
     nib.rotation.x = -0.35;
-    return { g, haloCol: 'fff04a/d4971a' };
+    return { g, haloCol: 'fff238/d4971a' };
   }
 
   for (const zone of rowZones) {
@@ -237,20 +219,25 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
     for (let j = 0; j < zone.items.length; j++) {
       const { lat, id: itemId } = zone.items[j];
       const groundPos = s.pos.clone().addScaledVector(s.right, lat);
-      groundPos.y = s.pos.y + lat * s.right.y + 0.07;
+      groundPos.y = s.pos.y + lat * s.right.y + 0.08;
 
-      const wrapG = ink.group(pickupRoot, groundPos.x, groundPos.y, groundPos.z);
-      const coreWrap = ink.group(wrapG, 0, 2.25, 0);
+      // Put pickups directly in `root` (`ink.scene`) so they render 100% OPAQUE with crisp comic outlines!
+      const wrapG = ink.group(root, groundPos.x, groundPos.y, groundPos.z);
+      const coreWrap = ink.group(wrapG, 0, 2.75, 0);
       const { g: itemMesh, haloCol } = buildPickupVisual(itemId, coreWrap);
 
-      ink.paint(groundHaloGeo.clone(), haloCol, wrapG, 0.58, ink.kind.enamel, null, true);
+      // Ground halo + cartoony dark shadow disc aligned flush with road normal so it NEVER clips on hills/banking!
+      const groundDisc = ink.group(wrapG, 0, 0.03, 0);
+      groundDisc.quaternion.setFromUnitVectors(UP_VEC, s.up);
+      ink.paint(groundShadowGeo.clone(), '3d3138/21191e', groundDisc, 0.0, ink.kind.ink);
+      ink.paint(groundHaloGeo.clone(), haloCol, groundDisc, 1.15, ink.kind.enamel);
 
       pickups.push({
         node: wrapG,
         coreWrap,
         itemMesh,
         itemId,
-        basePos: groundPos.clone().add(v(0, 1.65, 0)),
+        basePos: groundPos.clone().add(v(0, 2.2, 0)),
         lat,
         active: true,
         respawnTimer: 0,
@@ -648,7 +635,7 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
         }
         continue;
       }
-      pk.coreWrap.position.y = 2.25 + sin(t * 3.0 + pk.phase) * 0.30;
+      pk.coreWrap.position.y = 2.75 + sin(t * 2.9 + pk.phase) * 0.20;
       pk.itemMesh.rotation.y = t * 1.85 + pk.phase;
 
       for (const c of racers) {
@@ -1183,7 +1170,7 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   function dispose() {
     resetAll();
     ink.scene.remove(root);
-    ink.scene.remove(pickupRoot);
+    ink.overlayScene.remove(pickupRoot);
   }
 
   return { useItem, step, resetAll, dispose, pickups, traps };

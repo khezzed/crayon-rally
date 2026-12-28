@@ -4,11 +4,11 @@ import { clamp, lerp, wrapAngle } from './math.js';
 const RECORDS_KEY = 'crayon_rally_records_v1';
 const GHOST_KEY = 'crayon_rally_ghost_v1';
 
-// Medal thresholds for 3-Lap Race on Bellview Town (seconds)
+// Medal thresholds for 3-Lap Race on 4x-length Grand Circuits (~90s/lap -> ~4:30-6:00 total)
 export const MEDAL_THRESHOLDS = {
-  gold: 94,     // <= 1:34.00
-  silver: 110,  // <= 1:50.00
-  bronze: 132,  // <= 2:12.00
+  gold: 295,    // <= 4:55.00
+  silver: 345,  // <= 5:45.00
+  bronze: 410,  // <= 6:50.00
 };
 
 export function getMedalForRaceTime(sec) {

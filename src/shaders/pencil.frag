@@ -256,10 +256,10 @@ void main() {
   float weight = a.g - 3.0 * k;
   float depth = a.b;
 
-  // Height-aware aerial perspective: luminous mist hugs distant valleys while tall peaks & balloons stand proud!
-  float depthFade = smoothstep(115.0, 440.0, depth);
+  // Height-aware aerial perspective scaled for grand 4x-length circuits & distant alpine/mesa panoramas!
+  float depthFade = smoothstep(185.0, 1180.0, depth);
   float lowMist = 1.0 - smoothstep(0.01, 0.20, max(0.0, rd.y));
-  float fog = clamp((0.68 + 0.32 * lowMist) * depthFade * presence, 0.0, 0.88);
+  float fog = clamp((0.68 + 0.32 * lowMist) * depthFade * presence, 0.0, 0.84);
 
   vec4 fib = texture(fibre, uvp);
   vec2 paperMark = vec2(a.w, fib.r);

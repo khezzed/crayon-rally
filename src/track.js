@@ -1,26 +1,30 @@
-// Bellview Town Circuit (~1,620m grand 31m 4-lane wide-boulevard city circuit for Crayon Rally)
-// Features: 31m wide asphalt boulevards (NEVER narrowed), painted chalk boost pads,
-// wooden stunt jump ramps, arched canal bridge, canal harbor with bobbing boats,
-// and sculpted 2-tier 360° panoramic alpine crayon mountain ranges!
+// Bellview Town Grand Circuit (~6,300m 4x-scale 31m 4-lane city circuit for Crayon Rally)
+// Features: 31m wide asphalt boulevards (NEVER narrowed), 12 painted chalk boost pads,
+// arched canal bridge, canal harbor with bobbing boats, multi-biome terrain,
+// and sculpted 2-tier 360° panoramic alpine crayon mountain ranges + hot air balloons!
 import { T, pi, tau, sin, cos, v, lerp, sm, clamp } from './math.js';
 
 const CONTROL_POINTS = [
-  [-200, 3.0, 90],    // 0: Grand Boulevard Start/Finish (heading -Z north)
-  [-200, 3.2, -62],   // 1: Long Start/Finish Straight (with optional Wooden Stunt Ramp!)
-  [-184, 5.5, -158],  // 2: Station Curve (fast uphill right)
-  [-102, 8.8, -214],  // 3: Old Town Terrace climb
-  [12, 10.6, -218],   // 4: Clocktower Crest (high scenic ridge!)
-  [118, 9.2, -192],   // 5: Bellview Sweep (fast downhill right)
-  [198, 6.4, -124],   // 6: Market Avenue North
-  [214, 4.2, -24],    // 7: Market Square S-Chicane entry
-  [118, 3.4, 24],     // 8: Market Lane sharp inner chicane apex!
-  [204, 2.8, 102],    // 9: Harbor Approach sweeping exit
-  [188, 2.6, 188],    // 10: Harbor Hairpin (wide drift bend)
-  [100, 3.2, 224],    // 11: Canal Embankment Boulevard
-  [-5, 6.6, 202],     // 12: Arched Stone Canal Bridge crest
-  [-96, 4.2, 224],    // 13: Uptown Canyon entry
-  [-174, 3.6, 218],   // 14: Tighter Uptown Hairpin!
-  [-216, 3.1, 148],   // 15: Final Boulevard Sweeper
+  [-740, 3.0, 320],     // 0: Grand Boulevard Start/Finish (heading -Z north)
+  [-740, 3.4, -220],    // 1: Long Grand Boulevard Straight
+  [-700, 6.2, -590],    // 2: Station Curve (fast uphill right)
+  [-440, 9.8, -790],    // 3: Old Town Terrace climb
+  [-90, 12.2, -830],    // 4: North Ridge Straight
+  [210, 13.4, -710],    // 5: Clocktower Crest (high scenic ridge!)
+  [480, 11.2, -790],    // 6: Bellview Hilltop Switchback
+  [740, 8.4, -580],     // 7: Skyline Descent
+  [810, 5.8, -240],     // 8: Financial District Boulevard
+  [540, 4.4, -80],      // 9: Market Square S-Chicane West
+  [790, 3.8, 170],      // 10: Market Square S-Chicane East
+  [760, 3.2, 510],      // 11: East Harbor Straight
+  [590, 2.8, 760],      // 12: Harbor Hairpin
+  [310, 3.4, 830],      // 13: Waterfront Embankment
+  [120, 4.2, 740],      // 14: Canal Approach
+  [-20, 7.6, 725],      // 15: Grand Arched Stone Canal Bridge Crest!
+  [-180, 4.6, 750],     // 16: West Canal Bank
+  [-390, 4.0, 845],     // 17: Riverside Park Sweeper
+  [-620, 4.8, 790],     // 18: Uptown Canyon Bend
+  [-790, 4.2, 620],     // 19: Uptown Hairpin!
 ];
 
 export const ROAD_HALF_WIDTH = 15.5;      // 31m wide grand 4-lane city boulevard (preserved!)
@@ -30,28 +34,28 @@ export const BARRIER_LIMIT = 16.0;        // Bridge smooth boundary for larger 1
 export const CORRIDOR_LIMIT = 28.5;       // Off-road sidewalk/house-crash corridor limit (sealed at alleys!)
 export const CANAL_WATER_Y = 0.45;
 
-// Canal basin & bridge channel geometry test
+// Canal basin & bridge channel geometry test (scaled to 4x grand circuit!)
 export function isInCanal(x, z, margin = 0) {
   const inBasin =
-    x >= -26 - margin &&
-    x <= 122 + margin &&
-    z >= 106 - margin &&
-    z <= 162 + margin;
+    x >= -95 - margin &&
+    x <= 265 + margin &&
+    z >= 490 - margin &&
+    z <= 655 + margin;
   const inChannel =
-    x >= -23 - margin &&
-    x <= 13 + margin &&
-    z >= 145 - margin &&
-    z <= 275 + margin;
+    x >= -85 - margin &&
+    x <= 45 + margin &&
+    z >= 620 - margin &&
+    z <= 960 + margin;
   return inBasin || inChannel;
 }
 
 export function canalSignedDist(x, z) {
-  const dx1 = Math.max(-26 - x, 0, x - 122);
-  const dz1 = Math.max(106 - z, 0, z - 162);
+  const dx1 = Math.max(-95 - x, 0, x - 265);
+  const dz1 = Math.max(490 - z, 0, z - 655);
   const d1 = Math.hypot(dx1, dz1);
 
-  const dx2 = Math.max(-23 - x, 0, x - 13);
-  const dz2 = Math.max(145 - z, 0, z - 275);
+  const dx2 = Math.max(-85 - x, 0, x - 45);
+  const dz2 = Math.max(620 - z, 0, z - 960);
   const d2 = Math.min(Math.hypot(dx2, dz2), d1);
   return d2;
 }
@@ -85,12 +89,12 @@ function buildPanoramicMountains(ink, worldGroup) {
       const a = f * tau;
       const ca = cos(a), sa = sin(a);
       const hNorm = alpineRidgeHeight(a, 1.85);
-      const peakH = 16 + hNorm * 38 + 6 * sin(a * 11.0 + 0.3);
-      const spurWave = 14 * sin(a * 13.0 - 0.7) + 8 * cos(a * 21.0);
-      const rFoot = 315 + spurWave;
-      const rMid = 352 + spurWave * 0.6;
-      const rRidge = 392 + 12 * sin(a * 7.0 + 1.2);
-      const rBack = 445;
+      const peakH = 42 + hNorm * 82 + 12 * sin(a * 11.0 + 0.3);
+      const spurWave = 36 * sin(a * 13.0 - 0.7) + 20 * cos(a * 21.0);
+      const rFoot = 1040 + spurWave;
+      const rMid = 1140 + spurWave * 0.6;
+      const rRidge = 1245 + 32 * sin(a * 7.0 + 1.2);
+      const rBack = 1380;
 
       // 4 vertices per slice: inner valley foot, mid-slope shoulder, sharp ridge crest, outer back drop
       xyz.push(
@@ -129,21 +133,21 @@ function buildPanoramicMountains(ink, worldGroup) {
       const a = f * tau;
       const ca = cos(a), sa = sin(a);
       const hNorm = alpineRidgeHeight(a, 0.0);
-      const sharpCrag = Math.pow(1.0 - Math.abs(sin(a * 14.0 + 0.85)), 2.2) * 16;
-      const peakH = 44 + hNorm * 92 + sharpCrag;
+      const sharpCrag = Math.pow(1.0 - Math.abs(sin(a * 14.0 + 0.85)), 2.2) * 34;
+      const peakH = 105 + hNorm * 195 + sharpCrag;
 
       // Diagonal buttress spurs coming forward down the mountain face!
-      const buttress = 18 * sin(a * 11.0 + 0.5) + 10 * cos(a * 19.0 - 0.4);
-      const rFoot = 398 + buttress;
-      const rMid = 442 + buttress * 0.65;
-      const rSnowline = 472 + buttress * 0.35;
-      const rPeak = 496 + 14 * sin(a * 6.0 - 0.6);
-      const rBack = 568;
+      const buttress = 48 * sin(a * 11.0 + 0.5) + 26 * cos(a * 19.0 - 0.4);
+      const rFoot = 1240 + buttress;
+      const rMid = 1365 + buttress * 0.65;
+      const rSnowline = 1445 + buttress * 0.35;
+      const rPeak = 1525 + 38 * sin(a * 6.0 - 0.6);
+      const rBack = 1690;
 
       // Natural uneven snowline sits ~70% up the tall peaks (tucking seamlessly into lower rock in valleys)
       const snowFrac = clamp(0.68 + 0.06 * sin(a * 17.0 + 1.4), 0.62, 0.76);
-      const snowBaseY = Math.max(peakH * snowFrac, 68);
-      const isSnowPeak = peakH > snowBaseY + 3.0;
+      const snowBaseY = Math.max(peakH * snowFrac, 155);
+      const isSnowPeak = peakH > snowBaseY + 6.0;
       const upperSplitY = isSnowPeak ? snowBaseY : peakH * 0.82;
 
       // Rocky mountain body (foot -> mid buttress -> snowline shoulder -> back)
@@ -193,7 +197,7 @@ export function buildTrack(ink) {
   const ctrl = CONTROL_POINTS.map(([x, y, z]) => v(x, y, z));
   const curve = new T.CatmullRomCurve3(ctrl, true, 'catmullrom', 0.5);
 
-  const N = 640;
+  const N = 1400;
   const samples = [];
   const upWorld = v(0, 1, 0);
 
@@ -215,7 +219,7 @@ export function buildTrack(ink) {
 
     const dT = v().subVectors(next.tangent, prev.tangent);
     curr.curvature = dT.dot(curr.right) / Math.max(0.01, prev.pos.distanceTo(next.pos));
-    curr.isBridge = curr.pos.x > -34 && curr.pos.x < 24 && curr.pos.z > 175 && curr.pos.z < 228;
+    curr.isBridge = curr.pos.x > -105 && curr.pos.x < 68 && curr.pos.z > 670 && curr.pos.z < 795;
   }
   totalLen += samples[N - 1].pos.distanceTo(samples[0].pos);
 
@@ -265,15 +269,19 @@ export function buildTrack(ink) {
     }
 
     if (hintIdx < 0) {
-      for (let i = 0; i < N; i++) {
+      // Fast 2-pass search (coarse stride 10 -> refine ±12) for instant 4x-track loading!
+      let coarseI = 0;
+      for (let i = 0; i < N; i += 10) {
         const p = samples[i].pos;
-        const dx = pos.x - p.x;
-        const dz = pos.z - p.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          bestI = i;
-        }
+        const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; coarseI = i; }
+      }
+      bestI = coarseI;
+      for (let off = -12; off <= 12; off++) {
+        const idx = (coarseI + off + N) % N;
+        const p = samples[idx].pos;
+        const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestI = idx; }
       }
     }
 
@@ -323,16 +331,16 @@ export function buildTrack(ink) {
   }
 
   function townElevation(x, z) {
-    const northSlope = sm(140, -210, z) * 7.6;
+    const northSlope = sm(540, -820, z) * 9.8;
     const gentleRoll =
-      0.95 * sin(x * 0.014 + 0.5) * cos(z * 0.015 - 0.2) +
-      0.55 * sin((x + z) * 0.019);
+      1.15 * sin(x * 0.0055 + 0.5) * cos(z * 0.0055 - 0.2) +
+      0.65 * sin((x + z) * 0.0075);
     const radial = Math.hypot(x, z);
-    const outerHills = sm(275, 410, radial) * (16 + 7 * sin(Math.atan2(z, x) * 5 + 0.4));
+    const outerHills = sm(940, 1280, radial) * (28 + 12 * sin(Math.atan2(z, x) * 5 + 0.4));
 
     let h = 2.6 + northSlope + gentleRoll + outerHills;
     const cd = canalSignedDist(x, z);
-    const canalMask = 1 - sm(0, 11, cd);
+    const canalMask = 1 - sm(0, 18, cd);
     h = lerp(h, -1.8, canalMask);
     return h;
   }
@@ -493,7 +501,7 @@ export function buildTrack(ink) {
       }
     }
 
-    const crosswalkIndices = [52, 158, 255, 368, 465, 560];
+    const crosswalkIndices = [64, 210, 390, 580, 790, 990, 1180, 1320];
     const zebraId = ink.allocId();
     for (const ci of crosswalkIndices) {
       const s = samples[ci];
@@ -525,13 +533,20 @@ export function buildTrack(ink) {
       }
     }
 
-    // ---- 5 Painted Chalk Boost Pads (vivid glowing chevron strips embedded flush on the road!) ----
+    // ---- 12 Painted Chalk Boost Pads spaced across the 4x-length 6.3km Grand Circuit! ----
     const padSpecs = [
-      { u: 0.145, lat: -7.5 },
-      { u: 0.345, lat: 0.0 },
-      { u: 0.535, lat: 7.4 },
-      { u: 0.780, lat: -7.2 },
-      { u: 0.935, lat: 6.8 },
+      { u: 0.070, lat: -7.5 },
+      { u: 0.150, lat: 6.5 },
+      { u: 0.235, lat: -5.5 },
+      { u: 0.320, lat: 0.0 },
+      { u: 0.405, lat: 7.4 },
+      { u: 0.490, lat: -6.8 },
+      { u: 0.575, lat: 6.2 },
+      { u: 0.655, lat: 0.0 },
+      { u: 0.740, lat: -7.2 },
+      { u: 0.820, lat: 6.8 },
+      { u: 0.895, lat: -5.0 },
+      { u: 0.960, lat: 5.5 },
     ];
     const chevCols = ['4ee0cc/228287', 'fae055/d9941e', 'ff6e54/bf2c2e'];
     for (const ps of padSpecs) {
@@ -627,36 +642,35 @@ export function buildTrack(ink) {
       }
     }
 
-    for (const px of [-24, -5, 14]) {
-      const q = sampleClosest(v(px, 0, 202));
+    for (const px of [-68, -20, 28]) {
+      const q = sampleClosest(v(px, 0, 725));
       const h = q.roadY + 2.0;
-      const pier = ink.box(bridgeGroup, 'c2b8a3/8c826f', px, q.roadY - h * 0.5 - 0.5, q.center.z, 3.6, h, ROAD_HALF_WIDTH * 2 + 4.4, 0.95, ink.kind.stone);
+      const pier = ink.box(bridgeGroup, 'c2b8a3/8c826f', px, q.roadY - h * 0.5 - 0.5, q.center.z, 4.2, h, ROAD_HALF_WIDTH * 2 + 4.4, 0.95, ink.kind.stone);
       pier.rotation.y = Math.atan2(q.tangent.x, q.tangent.z) + pi / 2;
     }
     ink.join(bridgeGroup, true);
   }
 
-  // ---- 5. Rich Multi-Biome Town Ground (White Stone Pavements, Sunlit Grass Meadows, Cobble Plazas & Terracotta Gravel!) ----
+  // ---- 5. Rich Multi-Biome Town Ground (ZERO road/sidewalk ground spikes — cleanly recessed beneath corridors!) ----
   {
-    const gridN = 140;
-    const minX = -390;
-    const maxX = 390;
-    const minZ = -390;
-    const maxZ = 390;
+    const gridN = 152;
+    const minX = -1280;
+    const maxX = 1280;
+    const minZ = -1280;
+    const maxZ = 1280;
     const xyz = [];
     const uv = [];
     const ix = [];
     const tints = [];
     const tones = [];
 
-    // Hand-colored crayon terrain biome palette (R,G,B 0..1)
     const B = {
-      paveL:   [0.935, 0.905, 0.845], paveD:   [0.755, 0.718, 0.642], // Crisp white/ivory stone pavement!
-      grassL:  [0.525, 0.702, 0.408], grassD:  [0.295, 0.468, 0.248], // Lush sunlit crayon grass meadow!
-      meadowL: [0.648, 0.735, 0.432], meadowD: [0.398, 0.505, 0.258], // Warm golden-olive park grass!
-      cobbleL: [0.768, 0.762, 0.742], cobbleD: [0.535, 0.530, 0.520], // Cool slate-cobble town plaza!
-      gravelL: [0.855, 0.742, 0.575], gravelD: [0.635, 0.495, 0.342], // Warm terracotta courtyard gravel!
-      hillL:   [0.545, 0.658, 0.408], hillD:   [0.318, 0.442, 0.258], // Outer hillside scrub & meadow!
+      paveL:   [0.935, 0.905, 0.845], paveD:   [0.755, 0.718, 0.642],
+      grassL:  [0.525, 0.702, 0.408], grassD:  [0.295, 0.468, 0.248],
+      meadowL: [0.648, 0.735, 0.432], meadowD: [0.398, 0.505, 0.258],
+      cobbleL: [0.768, 0.762, 0.742], cobbleD: [0.535, 0.530, 0.520],
+      gravelL: [0.855, 0.742, 0.575], gravelD: [0.635, 0.495, 0.342],
+      hillL:   [0.545, 0.658, 0.408], hillD:   [0.318, 0.442, 0.258],
     };
     const mix3 = (a, b, f) => [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
 
@@ -669,45 +683,40 @@ export function buildTrack(ink) {
         const q = sampleClosest(v(x, 0, z), -1);
         const d = q.absLateral;
         let y;
-        if (q.isBridge && isInCanal(x, z, 2)) {
+        if (q.isBridge && isInCanal(x, z, 4)) {
           y = -1.8;
-        } else if (d <= SIDEWALK_OUTER + 0.4) {
-          y = q.roadY - 0.22;
+        } else if (d <= SIDEWALK_OUTER + 5.0) {
+          // Keep terrain cleanly below the road & sidewalk slab so ZERO jagged white triangles ever poke through!
+          y = q.roadY - 0.45;
         } else {
-          const blend = sm(SIDEWALK_OUTER + 0.4, SIDEWALK_OUTER + 28, d);
-          y = lerp(q.roadY + 0.12, townElevation(x, z), blend);
+          const blend = sm(SIDEWALK_OUTER + 5.0, SIDEWALK_OUTER + 42, d);
+          y = lerp(q.roadY - 0.12, townElevation(x, z), blend);
         }
         xyz.push(x, y, z);
-        uv.push(fx * 30, fz * 30);
+        uv.push(fx * 72, fz * 72);
 
-        // Organic spatial patches for varied realistic ground types across Bellview Town!
-        const n1 = 0.5 + 0.5 * sin(x * 0.028 + cos(z * 0.024) * 1.4);
-        const n2 = 0.5 + 0.5 * cos(x * 0.019 - z * 0.031 + 0.9);
+        const n1 = 0.5 + 0.5 * sin(x * 0.011 + cos(z * 0.010) * 1.4);
+        const n2 = 0.5 + 0.5 * cos(x * 0.008 - z * 0.012 + 0.9);
         const radial = Math.hypot(x, z);
 
-        // Start from rich meadow grass vs golden grass
         let cL = mix3(B.grassL, B.meadowL, sm(0.32, 0.72, n1));
         let cD = mix3(B.grassD, B.meadowD, sm(0.32, 0.72, n1));
 
-        // Terracotta gravel courtyards in Market / Old Town zones
-        const gravelMask = sm(0.56, 0.78, n2) * (1 - sm(235, 300, radial));
+        const gravelMask = sm(0.56, 0.78, n2) * (1 - sm(820, 1020, radial));
         cL = mix3(cL, B.gravelL, gravelMask * 0.85);
         cD = mix3(cD, B.gravelD, gravelMask * 0.85);
 
-        // Cool slate-cobble stone plazas near downtown center & canal waterfront
-        const cobbleMask = sm(0.58, 0.80, 1 - n1) * (1 - sm(180, 260, radial));
+        const cobbleMask = sm(0.58, 0.80, 1 - n1) * (1 - sm(700, 920, radial));
         cL = mix3(cL, B.cobbleL, cobbleMask * 0.78);
         cD = mix3(cD, B.cobbleD, cobbleMask * 0.78);
 
-        // Realistic white/ivory paved stone zones bordering avenues & downtown sidewalk aprons (~35% paved, ~65% lush grass/courtyards!)
-        const nearRoad = 1 - sm(SIDEWALK_OUTER + 1.5, SIDEWALK_OUTER + 22, d);
-        const paveSpot = sm(0.42, 0.68, 0.5 + 0.5 * sin(x * 0.036 + z * 0.029));
-        const paveMask = nearRoad * (0.28 + 0.68 * paveSpot);
+        const nearRoad = 1 - sm(SIDEWALK_OUTER + 4, SIDEWALK_OUTER + 38, d);
+        const paveSpot = sm(0.45, 0.72, 0.5 + 0.5 * sin(x * 0.015 + z * 0.013));
+        const paveMask = nearRoad * (0.24 + 0.65 * paveSpot);
         cL = mix3(cL, B.paveL, paveMask);
         cD = mix3(cD, B.paveD, paveMask);
 
-        // Outer countryside hills blend smoothly into lush green alpine foothills!
-        const hillMask = sm(245, 325, radial);
+        const hillMask = sm(880, 1120, radial);
         cL = mix3(cL, B.hillL, hillMask);
         cD = mix3(cD, B.hillD, hillMask);
 
@@ -721,35 +730,35 @@ export function buildTrack(ink) {
         }
       }
     }
-    ink.paintBiome(ink.geom(xyz, ix, uv), tints, tones, worldGroup, 0.22, ink.kind.earth);
+    ink.paintBiome(ink.geom(xyz, ix, uv), tints, tones, worldGroup, 0.18, ink.kind.earth);
   }
 
   // ---- 6. Turquoise Town Canal Water + Stone Embankment Walls + Bobbing Canal Boats ----
   const boats = [];
   {
-    const wBasin = new T.PlaneGeometry(162, 70);
+    const wBasin = new T.PlaneGeometry(390, 185);
     wBasin.rotateX(-pi / 2);
     const wbMesh = ink.paint(wBasin, '72b6b1/3f7c82', worldGroup, 0.65, ink.kind.water);
-    wbMesh.position.set(48, CANAL_WATER_Y, 134);
+    wbMesh.position.set(85, CANAL_WATER_Y, 572);
 
-    const wChan = new T.PlaneGeometry(46, 135);
+    const wChan = new T.PlaneGeometry(148, 360);
     wChan.rotateX(-pi / 2);
     const wcMesh = ink.paint(wChan, '72b6b1/3f7c82', worldGroup, 0.65, ink.kind.water);
-    wcMesh.position.set(-5, CANAL_WATER_Y - 0.02, 210);
+    wcMesh.position.set(-20, CANAL_WATER_Y - 0.02, 790);
 
     const quay = ink.group(worldGroup);
-    ink.box(quay, 'cdc4b0/968b76', 48, 1.35, 105, 152, 2.8, 2.2, 0.85, ink.kind.stone);
-    ink.box(quay, 'cdc4b0/968b76', 68, 1.35, 163, 112, 2.8, 2.2, 0.85, ink.kind.stone);
-    ink.box(quay, 'cdc4b0/968b76', 123, 1.35, 134, 2.2, 2.8, 60, 0.85, ink.kind.stone);
-    ink.box(quay, 'cdc4b0/968b76', -27, 1.35, 134, 2.2, 2.8, 60, 0.85, ink.kind.stone);
+    ink.box(quay, 'cdc4b0/968b76', 85, 1.35, 488, 365, 2.8, 3.0, 0.85, ink.kind.stone);
+    ink.box(quay, 'cdc4b0/968b76', 155, 1.35, 656, 225, 2.8, 3.0, 0.85, ink.kind.stone);
+    ink.box(quay, 'cdc4b0/968b76', 266, 1.35, 572, 3.0, 2.8, 170, 0.85, ink.kind.stone);
+    ink.box(quay, 'cdc4b0/968b76', -96, 1.35, 572, 3.0, 2.8, 170, 0.85, ink.kind.stone);
     ink.join(quay, true);
 
     const boatSpecs = [
-      { x: 20, z: 118, yaw: 0.12, col: 'df533c/9c222e' },
-      { x: 54, z: 124, yaw: -0.2, col: '4db3a3/226b76' },
-      { x: 88, z: 146, yaw: 0.35, col: 'ebb543/b8741e' },
-      { x: 35, z: 151, yaw: -0.08, col: '7c86c4/484d87' },
-      { x: -6, z: 175, yaw: 1.52, col: 'df533c/9c222e' },
+      { x: 35, z: 530, yaw: 0.12, col: 'df533c/9c222e' },
+      { x: 110, z: 550, yaw: -0.2, col: '4db3a3/226b76' },
+      { x: 195, z: 595, yaw: 0.35, col: 'ebb543/b8741e' },
+      { x: 70, z: 615, yaw: -0.08, col: '7c86c4/484d87' },
+      { x: -18, z: 670, yaw: 1.52, col: 'df533c/9c222e' },
     ];
     for (let i = 0; i < boatSpecs.length; i++) {
       const b = boatSpecs[i];
@@ -775,18 +784,20 @@ export function buildTrack(ink) {
     };
 
     const balloonSpecs = [
-      // Prominently framing the Grand Boulevard / Title Screen skyline right above the alpine peaks!
-      { x: -165, y: 66, z: -315, sc: 1.38, c1: 'df533c/9c222e', c2: 'f7eed8/c9ba9e', c3: 'f5c847/ba7d1d', phase: 0.4 },
-      { x: -255, y: 84, z: -285, sc: 1.15, c1: '45b5a6/1e6e78', c2: 'f7eed8/c9ba9e', c3: 'f08543/b04a1e', phase: 1.7 },
-      { x: -72,  y: 78, z: -328, sc: 1.24, c1: 'f5c847/ba7d1d', c2: 'df533c/9c222e', c3: 'faf3e1/cfc2a8', phase: 2.9 },
-      // Old Town, Clocktower & Market skyline balloons
-      { x: 95,   y: 88, z: -315, sc: 1.28, c1: '7b86cf/434b91', c2: 'f7eed8/c9ba9e', c3: 'f08ca4/b04664', phase: 0.9 },
-      { x: 285,  y: 72, z: -170, sc: 1.32, c1: 'f08242/b0481e', c2: 'faf3e1/cfc2a8', c3: '45b5a6/1e6e78', phase: 4.1 },
-      { x: 315,  y: 94, z: 45,   sc: 1.18, c1: 'e87a94/a83d59', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 5.3 },
-      // Harbor & Canal Bridge horizon balloons
-      { x: 185,  y: 76, z: 318,  sc: 1.34, c1: '45b5a6/1e6e78', c2: 'f5c847/ba7d1d', c3: 'df533c/9c222e', phase: 2.2 },
-      { x: -55,  y: 86, z: 332,  sc: 1.26, c1: 'df533c/9c222e', c2: 'faf3e1/cfc2a8', c3: '7b86cf/434b91', phase: 3.6 },
-      { x: -295, y: 74, z: 120,  sc: 1.22, c1: '6eb368/39703c', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 4.9 },
+      // Prominently framing Grand Boulevard / Title Screen & the entire 4x alpine skyline!
+      { x: -690, y: 118, z: -640, sc: 2.35, c1: 'df533c/9c222e', c2: 'f7eed8/c9ba9e', c3: 'f5c847/ba7d1d', phase: 0.4 },
+      { x: -860, y: 145, z: -560, sc: 2.15, c1: '45b5a6/1e6e78', c2: 'f7eed8/c9ba9e', c3: 'f08543/b04a1e', phase: 1.7 },
+      { x: -520, y: 132, z: -760, sc: 2.25, c1: 'f5c847/ba7d1d', c2: 'df533c/9c222e', c3: 'faf3e1/cfc2a8', phase: 2.9 },
+      { x: -120, y: 155, z: -1020, sc: 2.65, c1: '7b86cf/434b91', c2: 'f7eed8/c9ba9e', c3: 'f08ca4/b04664', phase: 0.9 },
+      { x: 360,  y: 142, z: -980, sc: 2.55, c1: 'f08242/b0481e', c2: 'faf3e1/cfc2a8', c3: '45b5a6/1e6e78', phase: 4.1 },
+      { x: 960,  y: 138, z: -540, sc: 2.50, c1: 'e87a94/a83d59', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 5.3 },
+      { x: 1020, y: 152, z: 160,  sc: 2.60, c1: '45b5a6/1e6e78', c2: 'f5c847/ba7d1d', c3: 'df533c/9c222e', phase: 2.2 },
+      { x: 640,  y: 144, z: 980,  sc: 2.55, c1: 'df533c/9c222e', c2: 'faf3e1/cfc2a8', c3: '7b86cf/434b91', phase: 3.6 },
+      { x: -220, y: 150, z: 1040, sc: 2.60, c1: '6eb368/39703c', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 4.9 },
+      { x: -980, y: 136, z: 420,  sc: 2.45, c1: 'f5c847/ba7d1d', c2: '45b5a6/1e6e78', c3: 'df533c/9c222e', phase: 1.2 },
+      // Inner valley floating festival balloons visible from across the town!
+      { x: -180, y: 122, z: -120, sc: 1.95, c1: 'df533c/9c222e', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 2.4 },
+      { x: 260,  y: 128, z: 240,  sc: 2.05, c1: '45b5a6/1e6e78', c2: 'faf3e1/cfc2a8', c3: '7b86cf/434b91', phase: 3.8 },
     ];
 
     for (const bs of balloonSpecs) {
@@ -846,7 +857,7 @@ export function buildTrack(ink) {
   }
 
   const minimapPoints = [];
-  for (let i = 0; i < N; i += 5) {
+  for (let i = 0; i < N; i += 10) {
     minimapPoints.push({ x: samples[i].pos.x, z: samples[i].pos.z });
   }
 

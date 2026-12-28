@@ -291,7 +291,7 @@ export function stepCarPhysics(
   let driftBtn = false;
 
   if (racingActive) {
-    if (car.isPlayer && !car.finished) {
+    if (car.isPlayer && !car.finished && !car.aiControlled) {
       throttle = input.throttle;
       brake = input.brake;
       steer = input.steer;
@@ -862,7 +862,7 @@ function computeAiControl(car, track, q, raceTime, aiContext) {
 
   const steer = clamp(-yawErr * 2.3, -1, 1);
 
-  const farIdx = (q.index + ai.lookAhead + 18) % N;
+  const farIdx = (q.index + ai.lookAhead + 10) % N;
   const curvAhead = Math.max(Math.abs(sAhead.curvature), Math.abs(track.samples[farIdx].curvature));
   let cornerSpeed = clamp(78 - curvAhead * 680, 36, ai.topSpeed);
 
@@ -881,9 +881,27 @@ function computeAiControl(car, track, q, raceTime, aiContext) {
     }
   }
 
+  // Extra-spicy showcase drifting & traffic-hunting when AI bot is driving the Hero Trailer Car!
+  if (car.aiControlled && aiContext?.freeDrive && aiContext?.trafficCars && aiContext.trafficCars.length > 0) {
+    let bestD = 58;
+    for (const tc of aiContext.trafficCars) {
+      if (tc.wreckTimer > 0.2) continue;
+      const dx = tc.pos.x - car.pos.x;
+      const dz = tc.pos.z - car.pos.z;
+      const ahead = dx * fx + dz * fz;
+      if (ahead > 5 && ahead < bestD) {
+        const qT = track.sampleClosest(tc.pos, tc.trackIdx);
+        if (Math.abs(qT.lateral - q.lateral) < 11) {
+          bestD = ahead;
+          targetLat = clamp(qT.lateral, -track.roadHalfWidth * 0.8, track.roadHalfWidth * 0.8);
+        }
+      }
+    }
+  }
+
   const throttle = nearCliff || car.vf < cornerSpeed ? 1.0 : 0.34;
   const brake = !nearCliff && car.vf > cornerSpeed + 9.0 ? 0.65 : 0;
-  const drift = Math.abs(yawErr) > 0.34 && car.vf > 36 && curvAhead > 0.014;
+  const drift = Math.abs(yawErr) > (car.aiControlled ? 0.20 : 0.34) && car.vf > 32 && curvAhead > (car.aiControlled ? 0.0085 : 0.014);
 
   return { throttle, brake, steer, drift };
 }

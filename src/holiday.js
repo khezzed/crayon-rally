@@ -1,51 +1,54 @@
-// Frostpine Village — Christmas & Holidays Snow Circuit (~1,640m)
+// Frostpine Village — Grand 4x-Scale Christmas & Holidays Snow Circuit (~6,250m)
 // EXCLUSIVE SNOW MAP for Crayon Rally (live falling snowflakes, powdery snowdrifts, candy-cane curbs,
 // snow-capped gingerbread chalets with Christmas lights, giant ornamented Christmas trees, snowmen,
-// frozen skating lake with wooden holiday bridge, grounded garland string poles & 55+ smashable gift boxes!)
+// frozen skating lake with wooden holiday bridge, grounded garland string poles & 90+ smashable gift boxes!)
 import { T, pi, tau, sin, cos, v, lerp, sm, clamp, makeRng } from './math.js';
 import { ROAD_HALF_WIDTH, CURB_WIDTH, SIDEWALK_OUTER, BARRIER_LIMIT, CORRIDOR_LIMIT } from './track.js';
 
 const ICE_LAKE_Y = 0.50;
 
-// Sweeping winter alpine village loop with festive town square, snowflake hairpins & frozen lake crossing!
 const HOLIDAY_CONTROL_POINTS = [
-  [-196, 3.0, 92],    // 0: Tinsel Boulevard Start/Finish (heading -Z north!)
-  [-196, 3.4, -70],   // 1: Gingerbread Row Straight
-  [-172, 6.4, -172],  // 2: Snowdrift Bend uphill right
-  [-82, 10.2, -218],  // 3: Evergreen Crest
-  [36, 11.2, -214],   // 4: Starlight Plaza Ridge
-  [142, 8.8, -176],   // 5: Reindeer Run downhill sweeper
-  [212, 5.4, -92],    // 6: Toyshop Avenue
-  [208, 3.8, 12],     // 7: Candy-Cane S-Bend North
-  [124, 3.4, 54],     // 8: Holly Square sharp inner apex
-  [202, 3.0, 134],    // 9: Frostlake Approach
-  [162, 2.8, 212],    // 10: Winter Skating Rink Hairpin
-  [76, 3.2, 228],     // 11: Frozen Lake Promenade
-  [-8, 6.8, 204],     // 12: Covered Holiday Timber Bridge over the Frozen Lake!
-  [-104, 4.2, 224],   // 13: Snowman Lane
-  [-188, 3.4, 186],   // 14: Final Yuletide Sweeper
+  [-740, 3.0, 330],     // 0: Tinsel Boulevard Start/Finish (heading -Z north!)
+  [-740, 3.4, -230],    // 1: Gingerbread Row Straight
+  [-655, 7.2, -620],    // 2: Snowdrift Bend
+  [-330, 11.4, -810],   // 3: Evergreen Crest
+  [120, 12.6, -795],    // 4: Starlight Plaza Ridge
+  [485, 11.0, -715],    // 5: Reindeer Run
+  [755, 8.2, -480],     // 6: North Pole Avenue
+  [810, 5.4, -140],     // 7: Candy-Cane S-Bend North
+  [515, 4.2, 65],       // 8: Holly Square Inner Apex!
+  [790, 3.6, 290],      // 9: Toyshop Boulevard
+  [710, 3.0, 610],      // 10: Frostlake Approach
+  [510, 2.8, 790],      // 11: Skating Rink Hairpin
+  [245, 3.4, 830],      // 12: Frozen Lake Promenade
+  [85, 4.4, 740],       // 13: Bridge Approach
+  [-25, 7.6, 725],      // 14: Holiday Timber Bridge over the Frozen Skating Lake!
+  [-195, 4.6, 755],     // 15: Snowman Lane Entry
+  [-430, 4.0, 835],     // 16: Pinewood Sweeper
+  [-675, 3.8, 735],     // 17: Yuletide Hairpin
+  [-790, 3.3, 535],     // 18: Final Festive Sweeper
 ];
 
 export function isInFrozenLake(x, z, margin = 0) {
   const inLake =
-    x >= -30 - margin &&
-    x <= 116 + margin &&
-    z >= 108 - margin &&
-    z <= 164 + margin;
+    x >= -105 - margin &&
+    x <= 275 + margin &&
+    z >= 490 - margin &&
+    z <= 660 + margin;
   const inChannel =
-    x >= -26 - margin &&
-    x <= 10 + margin &&
-    z >= 146 - margin &&
-    z <= 274 + margin;
+    x >= -95 - margin &&
+    x <= 45 + margin &&
+    z >= 620 - margin &&
+    z <= 960 + margin;
   return inLake || inChannel;
 }
 
 function lakeSignedDist(x, z) {
-  const dx1 = Math.max(-30 - x, 0, x - 116);
-  const dz1 = Math.max(108 - z, 0, z - 164);
+  const dx1 = Math.max(-105 - x, 0, x - 275);
+  const dz1 = Math.max(490 - z, 0, z - 660);
   const d1 = Math.hypot(dx1, dz1);
-  const dx2 = Math.max(-26 - x, 0, x - 10);
-  const dz2 = Math.max(146 - z, 0, z - 274);
+  const dx2 = Math.max(-95 - x, 0, x - 45);
+  const dz2 = Math.max(620 - z, 0, z - 960);
   return Math.min(Math.hypot(dx2, dz2), d1);
 }
 
@@ -70,10 +73,10 @@ function buildWinterPanorama(ink, worldGroup) {
       const a = f * tau;
       const ca = cos(a), sa = sin(a);
       const h = winterPeakHeight(a, 1.2);
-      const peakH = 20 + h * 42;
-      const rFoot = 315 + 12 * sin(a * 11.0);
-      const rPeak = 355 + 10 * cos(a * 7.0);
-      const rBack = 400;
+      const peakH = 48 + h * 102;
+      const rFoot = 1040 + 36 * sin(a * 11.0);
+      const rPeak = 1175 + 28 * cos(a * 7.0);
+      const rBack = 1340;
 
       xyz.push(ca * rFoot, -3.0, sa * rFoot);
       xyz.push(ca * (rFoot + 16), peakH * 0.55, sa * (rFoot + 16));
@@ -106,10 +109,10 @@ function buildWinterPanorama(ink, worldGroup) {
       const a = f * tau;
       const ca = cos(a), sa = sin(a);
       const h = winterPeakHeight(a, 3.1);
-      const peakH = 54 + h * 90;
-      const rBase = 398, rPeak = 456, rBack = 510;
+      const peakH = 128 + h * 210;
+      const rBase = 1260, rPeak = 1480, rBack = 1660;
       xyz.push(ca * rBase, 2.0, sa * rBase);
-      xyz.push(ca * 426, peakH * 0.58, sa * 426);
+      xyz.push(ca * 1365, peakH * 0.58, sa * 1365);
       xyz.push(ca * rPeak, peakH, sa * rPeak);
       xyz.push(ca * rBack, peakH * 0.45, sa * rBack);
       uv.push(f * 44, 0, f * 44, 0.55, f * 44, 1, f * 44, 1.4);
@@ -136,7 +139,7 @@ export function buildHolidayTrack(ink) {
   const ctrl = HOLIDAY_CONTROL_POINTS.map(([x, y, z]) => v(x, y, z));
   const curve = new T.CatmullRomCurve3(ctrl, true, 'centripetal', 0.48);
 
-  const N = 500;
+  const N = 1400;
   const samples = [];
   for (let i = 0; i < N; i++) {
     const u = i / N;
@@ -155,7 +158,7 @@ export function buildHolidayTrack(ink) {
     if (i > 0) totalLen += prev.pos.distanceTo(curr.pos);
     const dT = v().subVectors(next.tangent, prev.tangent);
     curr.curvature = dT.dot(curr.right) / Math.max(0.01, prev.pos.distanceTo(next.pos));
-    curr.isBridge = curr.pos.x > -36 && curr.pos.x < 22 && curr.pos.z > 175 && curr.pos.z < 232;
+    curr.isBridge = curr.pos.x > -110 && curr.pos.x < 65 && curr.pos.z > 670 && curr.pos.z < 795;
   }
   totalLen += samples[N - 1].pos.distanceTo(samples[0].pos);
 
@@ -189,10 +192,18 @@ export function buildHolidayTrack(ink) {
       if (bestD2 > 3600) hintIdx = -1;
     }
     if (hintIdx < 0) {
-      for (let i = 0; i < N; i++) {
+      let coarseI = 0;
+      for (let i = 0; i < N; i += 10) {
         const p = samples[i].pos;
         const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
-        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+        if (d2 < bestD2) { bestD2 = d2; coarseI = i; }
+      }
+      bestI = coarseI;
+      for (let off = -12; off <= 12; off++) {
+        const idx = (coarseI + off + N) % N;
+        const p = samples[idx].pos;
+        const d2 = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestI = idx; }
       }
     }
 
@@ -223,22 +234,24 @@ export function buildHolidayTrack(ink) {
   }
 
   function townElevation(x, z) {
-    const north = clamp((-z + 60) / 290, 0, 1);
-    return 2.6 + Math.pow(north, 1.25) * 7.8 + 0.55 * sin(x * 0.016) * cos(z * 0.016);
+    const north = clamp((-z + 240) / 1060, 0, 1);
+    return 2.6 + Math.pow(north, 1.25) * 9.8 + 0.75 * sin(x * 0.0055) * cos(z * 0.0055);
   }
 
   function groundHeightAt(x, z) {
     const cDist = lakeSignedDist(x, z);
     const q = sampleClosest(v(x, 0, z));
     let baseY = townElevation(x, z);
-    if (!q.isBridge && q.absLateral < 34) {
-      baseY = lerp(q.roadY - 0.14, baseY, sm(14, 34, q.absLateral));
+    if (!q.isBridge && q.absLateral <= SIDEWALK_OUTER + 5.0) {
+      baseY = q.roadY - 0.42;
+    } else if (!q.isBridge && q.absLateral < 60) {
+      baseY = lerp(q.roadY - 0.14, baseY, sm(SIDEWALK_OUTER + 5.0, 60, q.absLateral));
     }
-    if (cDist < 12) baseY = lerp(baseY, -1.1, 1 - sm(0, 12, cDist));
+    if (cDist < 18) baseY = lerp(baseY, -1.1, 1 - sm(0, 18, cDist));
     const r = Math.hypot(x, z);
-    if (r > 268) {
+    if (r > 930) {
       const a = Math.atan2(z, x);
-      baseY += sm(268, 340, r) * (14 + 26 * winterPeakHeight(a, 1.2));
+      baseY += sm(930, 1240, r) * (24 + 48 * winterPeakHeight(a, 1.2));
     }
     return baseY;
   }
@@ -254,9 +267,9 @@ export function buildHolidayTrack(ink) {
 
   const worldGroup = ink.group(ink.scene);
 
-  // ---- 1. Exclusive Multi-Biome Snowy Winter Terrain (Powder Snowdrifts, Icy Blue Glaze, Frosted Pines!) ----
+  // ---- 1. Exclusive Multi-Biome Snowy Winter Terrain (4x World Scale: 2,500m span!) ----
   {
-    const size = 760, segs = 120;
+    const size = 2500, segs = 148;
     const g = new T.PlaneGeometry(size, size, segs, segs);
     g.rotateX(-pi / 2);
     const pos = g.attributes.position;
@@ -264,10 +277,10 @@ export function buildHolidayTrack(ink) {
     const tintArr = new Float32Array(vCount * 3);
     const toneArr = new Float32Array(vCount * 3);
 
-    const colSnow  = new T.Color('#f4f7fc'), tonSnow  = new T.Color('#b6cae3'); // Crisp white powder snow
-    const colIce   = new T.Color('#dcebf7'), tonIce   = new T.Color('#8eb0d1'); // Shimmering glacial snowdrift
-    const colPine  = new T.Color('#89b098'), tonPine  = new T.Color('#476e5e'); // Frosted evergreen winter moss
-    const colPlaza = new T.Color('#e6ebf0'), tonPlaza = new T.Color('#a3b0bf'); // Salted winter cobblestone plazas
+    const colSnow  = new T.Color('#f4f7fc'), tonSnow  = new T.Color('#b6cae3');
+    const colIce   = new T.Color('#dcebf7'), tonIce   = new T.Color('#8eb0d1');
+    const colPine  = new T.Color('#89b098'), tonPine  = new T.Color('#476e5e');
+    const colPlaza = new T.Color('#e6ebf0'), tonPlaza = new T.Color('#a3b0bf');
     const tmpC = new T.Color(), tmpT = new T.Color();
 
     for (let i = 0; i < vCount; i++) {
@@ -275,25 +288,22 @@ export function buildHolidayTrack(ink) {
       pos.setY(i, groundHeightAt(x, z));
 
       const q = sampleClosest(v(x, 0, z));
-      const n1 = sin(x * 0.018 + 0.4) * cos(z * 0.016 - 0.7) + 0.45 * sin((x + z) * 0.028);
-      const n2 = cos(x * 0.022 - 1.1) * sin(z * 0.020 + 0.8);
+      const n1 = sin(x * 0.006 + 0.4) * cos(z * 0.006 - 0.7) + 0.45 * sin((x + z) * 0.011);
+      const n2 = cos(x * 0.008 - 1.1) * sin(z * 0.008 + 0.8);
       const r = Math.hypot(x, z);
 
       tmpC.copy(colSnow);
       tmpT.copy(tonSnow);
 
-      // Soft glacial periwinkle snowdrifts
       const iceW = sm(-0.15, 0.55, n1);
       tmpC.lerp(colIce, iceW * 0.75);
       tmpT.lerp(tonIce, iceW * 0.75);
 
-      // Frosted evergreen pine floor patches in outer woods
-      const pineW = clamp(sm(0.28, 0.78, n2) * 0.55 + sm(225, 295, r) * 0.48, 0, 1);
+      const pineW = clamp(sm(0.28, 0.78, n2) * 0.55 + sm(820, 1080, r) * 0.48, 0, 1);
       tmpC.lerp(colPine, pineW * 0.65);
       tmpT.lerp(tonPine, pineW * 0.65);
 
-      // Salted winter plaza aprons along Tinsel Boulevard & Toyshop Square
-      const plazaW = (1 - sm(18, 34, q.absLateral)) * sm(-0.1, 0.5, sin(x * 0.025 - z * 0.02));
+      const plazaW = (1 - sm(18, 42, q.absLateral)) * sm(-0.1, 0.5, sin(x * 0.009 - z * 0.008));
       tmpC.lerp(colPlaza, plazaW * 0.65);
       tmpT.lerp(tonPlaza, plazaW * 0.65);
 
@@ -415,17 +425,24 @@ export function buildHolidayTrack(ink) {
   }
   ink.join(markGroup, true);
 
-  // ---- 3. 5 Festive Mint & Gold Painted Boost Pads (Zero Ramps!) ----
+  // ---- 3. 12 Festive Mint & Gold Painted Boost Pads (Zero Ramps!) ----
   const boostPads = [];
   const ramps = [];
   {
     const padRoot = ink.group(worldGroup);
     const padSpecs = [
-      { u: 0.155, lat: -6.0 },
-      { u: 0.345, lat: 5.5 },
-      { u: 0.535, lat: -5.5 },
-      { u: 0.725, lat: 5.0 },
-      { u: 0.905, lat: 0.0 },
+      { u: 0.072, lat: -6.0 },
+      { u: 0.155, lat: 5.5 },
+      { u: 0.240, lat: -5.2 },
+      { u: 0.325, lat: 5.5 },
+      { u: 0.410, lat: 0.0 },
+      { u: 0.495, lat: -6.2 },
+      { u: 0.580, lat: 5.8 },
+      { u: 0.665, lat: -5.0 },
+      { u: 0.750, lat: 5.0 },
+      { u: 0.830, lat: -6.0 },
+      { u: 0.905, lat: 5.2 },
+      { u: 0.960, lat: 0.0 },
     ];
     for (const ps of padSpecs) {
       const idx = Math.floor(ps.u * N) % N;
@@ -477,30 +494,28 @@ export function buildHolidayTrack(ink) {
     ink.join(bridgeGroup, true);
   }
 
-  // ---- 5. Gleaming Frozen Ice Skating Lake & Decorated Ice Rink Gazebo! ----
+  // ---- 5. Gleaming Frozen Ice Skating Lake & Decorated Ice Rink Tree (4x Scale!) ----
   {
-    const wLake = new T.PlaneGeometry(162, 74);
+    const wLake = new T.PlaneGeometry(410, 185);
     wLake.rotateX(-pi / 2);
-    ink.paint(wLake, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(42, ICE_LAKE_Y, 136);
+    ink.paint(wLake, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(85, ICE_LAKE_Y, 574);
 
-    const wChan = new T.PlaneGeometry(46, 138);
+    const wChan = new T.PlaneGeometry(150, 360);
     wChan.rotateX(-pi / 2);
-    ink.paint(wChan, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(-8, ICE_LAKE_Y - 0.02, 210);
+    ink.paint(wChan, '9adcf0/5ea4c4', worldGroup, 0.55, ink.kind.enamel).position.set(-25, ICE_LAKE_Y - 0.02, 790);
 
-    // Snow-banked lakeside stone quay & giant Holiday Ice-Lake Centerpiece Tree!
     const quay = ink.group(worldGroup);
-    ink.box(quay, 'eef5fc/b3c6de', 42, 1.25, 106, 146, 2.4, 2.8, 0.82, ink.kind.porcelain);
-    ink.box(quay, 'eef5fc/b3c6de', 64, 1.25, 165, 106, 2.4, 2.8, 0.82, ink.kind.porcelain);
-    // Glowing Holiday Tree on a snowy island right in the middle of the Frozen Skating Lake!
-    ink.oval(quay, 'f5f9ff/b8cce0', 54, ICE_LAKE_Y + 0.4, 136, 9.5, 1.8, 9.5, 0.75, null, ink.kind.porcelain, 10);
-    ink.cyl(quay, '7d4a26/4a2912', 54, ICE_LAKE_Y + 2.8, 136, 0.9, 1.2, 4.5, 8, 0.85, ink.kind.wood);
+    ink.box(quay, 'eef5fc/b3c6de', 85, 1.25, 488, 370, 2.4, 3.5, 0.82, ink.kind.porcelain);
+    ink.box(quay, 'eef5fc/b3c6de', 155, 1.25, 662, 235, 2.4, 3.5, 0.82, ink.kind.porcelain);
+    ink.oval(quay, 'f5f9ff/b8cce0', 110, ICE_LAKE_Y + 0.4, 574, 15.0, 2.2, 15.0, 0.75, null, ink.kind.porcelain, 10);
+    ink.cyl(quay, '7d4a26/4a2912', 110, ICE_LAKE_Y + 3.4, 574, 1.2, 1.5, 5.5, 8, 0.85, ink.kind.wood);
     for (let t = 0; t < 4; t++) {
-      const r = 6.2 - t * 1.25;
-      const y = ICE_LAKE_Y + 4.8 + t * 3.1;
-      ink.cyl(quay, '2f7a4d/194730', 54, y, 136, 0.35, r, 4.0, 9, 0.88, ink.kind.leaf);
-      ink.cyl(quay, 'f4f8fd/b8cce0', 54, y + 0.9, 136, 0.25, r * 0.78, 1.4, 9, 0.65, ink.kind.porcelain);
+      const r = 8.4 - t * 1.65;
+      const y = ICE_LAKE_Y + 6.2 + t * 4.2;
+      ink.cyl(quay, '2f7a4d/194730', 110, y, 574, 0.4, r, 5.2, 9, 0.88, ink.kind.leaf);
+      ink.cyl(quay, 'f4f8fd/b8cce0', 110, y + 1.1, 574, 0.3, r * 0.78, 1.7, 9, 0.65, ink.kind.porcelain);
     }
-    ink.oval(quay, 'ffe855/e08b26', 54, ICE_LAKE_Y + 17.6, 136, 1.25, 1.45, 0.55, 0.8, null, ink.kind.enamel, 8);
+    ink.oval(quay, 'ffe855/e08b26', 110, ICE_LAKE_Y + 23.0, 574, 1.65, 1.85, 0.7, 0.8, null, ink.kind.enamel, 8);
     ink.join(quay, true);
   }
 
@@ -513,15 +528,18 @@ export function buildHolidayTrack(ink) {
       new T.LatheGeometry([new T.Vector2(r0, y0), new T.Vector2(r1, y1), new T.Vector2(r2, y2)], segs);
 
     const balloonSpecs = [
-      { x: -162, y: 68, z: -312, sc: 1.40, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: '348c52/1b5233', phase: 0.4 },
-      { x: -252, y: 84, z: -282, sc: 1.18, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'df3b3f/941b26', phase: 1.6 },
-      { x: -66,  y: 78, z: -324, sc: 1.26, c1: 'f5c847/ba7d1d', c2: 'df3b3f/941b26', c3: 'f8fbff/c2d2e3', phase: 2.8 },
-      { x: 108,  y: 88, z: -310, sc: 1.28, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 0.9 },
-      { x: 286,  y: 74, z: -158, sc: 1.32, c1: 'df3b3f/941b26', c2: 'f5c847/ba7d1d', c3: '348c52/1b5233', phase: 4.1 },
-      { x: 312,  y: 92, z: 54,   sc: 1.18, c1: '348c52/1b5233', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 5.2 },
-      { x: 178,  y: 76, z: 316,  sc: 1.34, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 2.2 },
-      { x: -64,  y: 86, z: 328,  sc: 1.24, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 3.5 },
-      { x: -294, y: 74, z: 118,  sc: 1.22, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'f8fbff/c2d2e3', phase: 4.8 },
+      { x: -690, y: 120, z: -640, sc: 2.38, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: '348c52/1b5233', phase: 0.4 },
+      { x: -860, y: 146, z: -560, sc: 2.15, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'df3b3f/941b26', phase: 1.6 },
+      { x: -515, y: 132, z: -760, sc: 2.28, c1: 'f5c847/ba7d1d', c2: 'df3b3f/941b26', c3: 'f8fbff/c2d2e3', phase: 2.8 },
+      { x: -110, y: 154, z: -1010, sc: 2.60, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 0.9 },
+      { x: 380,  y: 142, z: -975, sc: 2.55, c1: 'df3b3f/941b26', c2: 'f5c847/ba7d1d', c3: '348c52/1b5233', phase: 4.1 },
+      { x: 960,  y: 138, z: -535, sc: 2.50, c1: '348c52/1b5233', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 5.2 },
+      { x: 1020, y: 152, z: 165,  sc: 2.60, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 2.2 },
+      { x: 640,  y: 144, z: 980,  sc: 2.55, c1: '4d9ee0/245d99', c2: 'f8fbff/c2d2e3', c3: 'df3b3f/941b26', phase: 3.5 },
+      { x: -220, y: 150, z: 1035, sc: 2.60, c1: '348c52/1b5233', c2: 'f5c847/ba7d1d', c3: 'f8fbff/c2d2e3', phase: 4.8 },
+      { x: -980, y: 136, z: 420,  sc: 2.45, c1: 'df3b3f/941b26', c2: 'f8fbff/c2d2e3', c3: '348c52/1b5233', phase: 1.3 },
+      { x: -175, y: 124, z: -130, sc: 2.00, c1: 'df3b3f/941b26', c2: 'f5c847/ba7d1d', c3: 'f8fbff/c2d2e3', phase: 2.5 },
+      { x: 255,  y: 128, z: 245,  sc: 2.05, c1: '348c52/1b5233', c2: 'f8fbff/c2d2e3', c3: 'f5c847/ba7d1d', phase: 3.9 },
     ];
 
     for (const bs of balloonSpecs) {
@@ -562,7 +580,7 @@ export function buildHolidayTrack(ink) {
   }
 
   const minimapPoints = [];
-  for (let i = 0; i < N; i += 5) minimapPoints.push({ x: samples[i].pos.x, z: samples[i].pos.z });
+  for (let i = 0; i < N; i += 10) minimapPoints.push({ x: samples[i].pos.x, z: samples[i].pos.z });
 
   function setAtmosphere() {}
   function dispose() { ink.scene.remove(worldGroup); }
@@ -599,9 +617,9 @@ export function buildHolidayScenery(ink, track) {
   const rng = makeRng(251225);
   const holidayRoot = ink.group(ink.scene);
 
-  const GRID = 4;
-  const GRID_MIN = -340;
-  const GRID_SPAN = 680;
+  const GRID = 8;
+  const GRID_MIN = -1150;
+  const GRID_SPAN = 2300;
   const chunks = [];
   for (let i = 0; i < GRID * GRID; i++) chunks.push(ink.group(holidayRoot));
 
@@ -787,7 +805,7 @@ export function buildHolidayScenery(ink, track) {
   const chaletWalls = ['d99b66/945b2e', 'f2e3cc/c2ad8e', 'e8c0a8/b37c62', 'd6e3eb/92a8ba', 'ebd3c8/b58d82'];
   const chaletRoofs = ['df3b3f/941b26', '2f7a4d/194730', '4a6d8c/27415c', '8c4a62/542438'];
 
-  for (const ws of [{ u: 0.042, side: 1 }, { u: 0.665, side: -1 }]) {
+  for (const ws of [{ u: 0.025, side: 1 }, { u: 0.345, side: 1 }, { u: 0.665, side: -1 }, { u: 0.865, side: 1 }]) {
     const s = track.samples[Math.floor(ws.u * N) % N];
     const p = s.pos.clone().addScaledVector(s.right, ws.side * 31.5);
     const yaw = Math.atan2(-s.right.x * ws.side, -s.right.z * ws.side);
@@ -797,7 +815,7 @@ export function buildHolidayScenery(ink, track) {
     }
   }
 
-  for (let i = 10; i < N; i += 8) {
+  for (let i = 14; i < N - 14; i += 13) {
     const s = track.samples[i];
     if (s.isBridge) continue;
     for (const side of [-1, 1]) {
@@ -833,21 +851,21 @@ export function buildHolidayScenery(ink, track) {
     }
   }
 
-  // Evergreen Snow Forests & Holiday Trees filling the open wintry background hills!
-  for (let k = 0; k < 56; k++) {
+  // Evergreen Snow Forests & Holiday Trees filling the open wintry background hills (4x World Scale!)
+  for (let k = 0; k < 130; k++) {
     const a = rng() * tau;
-    const rad = 42 + rng() * 215;
+    const rad = 120 + rng() * 840;
     const px = cos(a) * rad, pz = sin(a) * rad;
-    if (isInFrozenLake(px, pz, 10)) continue;
-    if (track.sampleClosest(v(px, 0, pz)).absLateral < 36) continue;
-    if (overlaps(px, pz, 8)) continue;
+    if (isInFrozenLake(px, pz, 14)) continue;
+    if (track.sampleClosest(v(px, 0, pz)).absLateral < 44) continue;
+    if (overlaps(px, pz, 12)) continue;
     const ch = getChunk(px, pz);
-    addChristmasTree(ch, px, track.groundHeightAt(px, pz) - 0.2, pz, 1.0 + rng() * 0.65, k % 3 === 0);
-    placed.push({ x: px, z: pz, r: 7.5 });
+    addChristmasTree(ch, px, track.groundHeightAt(px, pz) - 0.2, pz, 1.2 + rng() * 0.75, k % 3 === 0);
+    placed.push({ x: px, z: pz, r: 10 });
   }
 
   // Warm Holiday Streetlamps with red bows along the snowy sidewalks!
-  for (let i = 0; i < N; i += 14) {
+  for (let i = 0; i < N; i += 22) {
     const s = track.samples[i];
     if (s.isBridge) continue;
     const side = (i / 14) % 2 === 0 ? 1 : -1;
@@ -861,8 +879,8 @@ export function buildHolidayScenery(ink, track) {
     ink.box(lg, 'e03a3e/961b26', 0, 5.4, 0, 0.55, 0.55, 0.55, 0.75, ink.kind.wax);
   }
 
-  // Grounded Festive Holiday Garland & Pennant Strings: EVERY string connects solidly to left & right grounded poles!
-  for (const u of [0.032, 0.062, 0.665, 0.700]) {
+  // Grounded Festive Holiday Garland & Pennant Strings across the 6.2km Snow Circuit!
+  for (const u of [0.018, 0.042, 0.245, 0.465, 0.675, 0.865]) {
     const s = track.samples[Math.floor(u * N) % N];
     if (s.isBridge) continue;
     const yaw = Math.atan2(s.tangent.x, s.tangent.z);
@@ -913,7 +931,7 @@ export function buildHolidayScenery(ink, track) {
     ['9c5cb8/5c2c7a', 'ffe855/d98d1e'],
   ];
 
-  for (let i = 6; i < N; i += 8) {
+  for (let i = 16; i < N - 16; i += 16) {
     const s = track.samples[i];
     if (s.isBridge) continue;
     const side = (i % 16 === 6) ? 1 : -1;
