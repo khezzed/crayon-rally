@@ -36,6 +36,8 @@ import {
 } from './records.js';
 import { createAudioEngine } from './audio.js';
 import { createHud } from './hud.js';
+import { createMultiplayerClient, sanitizeRoomCode } from './net.js';
+import { createMultiplayerUi } from './mp_ui.js';
 
 async function boot() {
   const glCanvas = document.getElementById('gl-canvas');
@@ -83,6 +85,12 @@ async function boot() {
   let cars = [];
   let trafficCars = [];
   let player = null;
+
+  // Online Multiplayer State
+  let mpActive = false;
+  let mpMatchConfig = null;
+  let netSendTimer = 0;
+  const remoteCarsById = new Map(); // peerId -> carState
 
   function showBanner(text, color = '#df533c', duration = 1.2) {
     banner = { text, color, timer: duration, duration };
@@ -193,6 +201,7 @@ async function boot() {
       if (c.mesh) ink.scene.remove(c.mesh.root);
     }
     cars = [];
+    remoteCarsById.clear();
     clearTraffic();
     skidRibbon.clear();
     highlightRibbon.clear();
@@ -209,9 +218,6 @@ async function boot() {
     ghostRecordTimer = 0;
 
     const N = track.samples.length;
-    const playerPreset = CAR_PRESETS[selectedCarIdx];
-    const rivalPresets = CAR_PRESETS.filter((_, i) => i !== selectedCarIdx).slice(0, 5);
-
     const gridSlots = [
       { idx: (N - 5) % N, lat: -6.4 },
       { idx: (N - 8) % N, lat: 6.4 },
@@ -220,6 +226,95 @@ async function boot() {
       { idx: (N - 17) % N, lat: -6.4 },
       { idx: (N - 20) % N, lat: 6.4 },
     ];
+
+    if (mpActive && mpMatchConfig && mode !== 'title') {
+      const roster = Array.isArray(mpMatchConfig.roster) ? mpMatchConfig.roster : [];
+      const meIndex = Math.max(0, roster.findIndex(r => r.id === net.selfId));
+      const mySlot = gridSlots[meIndex % gridSlots.length];
+      const playerPreset = CAR_PRESETS[selectedCarIdx] || CAR_PRESETS[0];
+
+      const pState = createCarState({
+        id: 0,
+        name: net.playerName,
+        isPlayer: true,
+        swatch: playerPreset.swatch,
+        tuning: playerPreset.tuning,
+        startSample: track.samples[mySlot.idx],
+        lateralOffset: mySlot.lat,
+        trackIdx: mySlot.idx,
+      });
+      pState.mesh = buildCar(ink, playerPreset);
+      pState.mesh.updateVisuals(pState, 0);
+      cars.push(pState);
+      player = pState;
+
+      let nextCarId = 1;
+      roster.forEach((peer, idx) => {
+        if (peer.id === net.selfId) return;
+        const slot = gridSlots[idx % gridSlots.length];
+        const preset = CAR_PRESETS[peer.carIdx] || CAR_PRESETS[0];
+        const st = createCarState({
+          id: nextCarId++,
+          name: peer.name || 'Racer',
+          isPlayer: false,
+          swatch: preset.swatch,
+          tuning: preset.tuning,
+          startSample: track.samples[slot.idx],
+          lateralOffset: slot.lat,
+          trackIdx: slot.idx,
+        });
+        st.isRemote = true;
+        st.peerId = peer.id;
+        st.netTarget = null;
+        st.mesh = buildCar(ink, preset);
+        st.mesh.updateVisuals(st, 0);
+        cars.push(st);
+        remoteCarsById.set(peer.id, st);
+      });
+
+      if (!freeDrive && mpMatchConfig.fillAI) {
+        const aiProfiles = [
+          { topSpeed: 70.5, laneOffset: -6.8, lookAhead: 20 },
+          { topSpeed: 68.5, laneOffset: 6.4, lookAhead: 19 },
+          { topSpeed: 66.8, laneOffset: -3.0, lookAhead: 19 },
+          { topSpeed: 65.0, laneOffset: 3.4, lookAhead: 18 },
+          { topSpeed: 63.2, laneOffset: 0.0, lookAhead: 17 },
+        ];
+        const usedSlots = new Set(roster.map((_, i) => i % gridSlots.length));
+        const rivalPresets = CAR_PRESETS.filter((_, i) => i !== selectedCarIdx);
+        let aiIdx = 0;
+        for (let s = 0; s < gridSlots.length && cars.length < 6; s++) {
+          if (usedSlots.has(s)) continue;
+          const slot = gridSlots[s];
+          const preset = rivalPresets[aiIdx % rivalPresets.length];
+          const st = createCarState({
+            id: nextCarId++,
+            name: preset.name,
+            isPlayer: false,
+            swatch: preset.swatch,
+            tuning: preset.tuning,
+            startSample: track.samples[slot.idx],
+            lateralOffset: slot.lat,
+            trackIdx: slot.idx,
+            aiProfile: aiProfiles[aiIdx % aiProfiles.length],
+          });
+          st.mesh = buildCar(ink, preset);
+          st.mesh.updateVisuals(st, 0);
+          cars.push(st);
+          aiIdx++;
+        }
+      } else if (freeDrive) {
+        spawnCityTraffic();
+      }
+
+      for (let i = 0; i < 6; i++) {
+        ink.setCarContact(i, v(0, -100, 0), 0);
+      }
+      return;
+    }
+
+    const playerPreset = CAR_PRESETS[selectedCarIdx];
+    const rivalPresets = CAR_PRESETS.filter((_, i) => i !== selectedCarIdx).slice(0, 5);
 
     const playerSlot = freeDrive || mode === 'title' ? { idx: (N - 6) % N, lat: 0 } : gridSlots[5];
     const pState = createCarState({
@@ -274,19 +369,28 @@ async function boot() {
 
   function firePlayerItem(fireBackward = false) {
     if (mode !== 'racing' || !player) return;
+    const itemId = player.heldItem;
+    if (mpActive && itemId && player.itemAmmo > 0 && player.rouletteTimer <= 0) {
+      net.sendCombatFx({ type: 'fire', itemId, backward: fireBackward });
+    }
     weapons.useItem(player, cars, trafficCars, showBanner, fireBackward);
   }
 
-  function startSession(isFreeDrive) {
+  function startSession(isFreeDrive, fromMultiplayer = false) {
+    if (!fromMultiplayer) {
+      mpActive = false;
+      mpMatchConfig = null;
+    }
     freeDrive = isFreeDrive;
     mode = isFreeDrive ? 'racing' : 'countdown';
     audio.init();
     rebuildGrid();
     raceTime = 0;
+    mpUi?.hideAll();
     ui.showSessionUI();
 
     if (freeDrive) {
-      showBanner('BELLVIEW TOWN!', '#4db3a3', 1.35);
+      showBanner(mpActive ? 'ONLINE FREE DRIVE!' : 'BELLVIEW TOWN!', '#4db3a3', 1.35);
     } else {
       countdownTimer = 3.2;
       lastBeepStep = 4;
@@ -305,8 +409,14 @@ async function boot() {
   }
 
   function returnToTitle() {
+    if (mpActive && net.inRoom) {
+      net.leaveRoom(true);
+    }
+    mpActive = false;
+    mpMatchConfig = null;
     mode = 'title';
     freeDrive = false;
+    mpUi?.hideAll();
     rebuildGrid();
     ui.showTitle();
   }
@@ -397,7 +507,7 @@ async function boot() {
       rebuildGrid();
     },
     onSelectWeather: idx => applyWeather(idx),
-    onStartSession: isFree => startSession(isFree),
+    onStartSession: isFree => startSession(isFree, false),
     onTogglePause: togglePause,
     onReturnTitle: returnToTitle,
     onResetCar: () => {
@@ -405,6 +515,88 @@ async function boot() {
     },
     onSettingsChanged: () => {},
     onEnableGyro: enableGyro,
+  });
+
+  // ---- Online Multiplayer Client & Public/Private Room UI ----
+  const net = createMultiplayerClient({
+    onStatus: st => mpUi?.setStatus(st),
+    onPublicRooms: list => mpUi?.renderPublicRooms(list),
+    onRoomUpdate: rm => {
+      if (mode === 'title' || mpUi?.isOpen()) {
+        mpUi?.renderLobby(rm);
+      }
+    },
+    onStartMatch: payload => {
+      mpActive = true;
+      mpMatchConfig = payload;
+      if (typeof payload.weatherIdx === 'number') applyWeather(payload.weatherIdx);
+      startSession(payload.mode === 'freedrive', true);
+    },
+    onReturnLobby: rm => {
+      mode = 'title';
+      mpUi?.renderLobby(rm);
+      document.getElementById('top-toolbar')?.classList.add('hidden');
+      document.getElementById('finish-overlay')?.classList.add('hidden');
+      document.getElementById('pause-overlay')?.classList.add('hidden');
+    },
+    onRoomClosed: msg => {
+      mpActive = false;
+      mpMatchConfig = null;
+      returnToTitle();
+      showBanner(msg || 'ROOM CLOSED', '#df533c', 1.8);
+    },
+    onPeerState: pkt => {
+      const rc = remoteCarsById.get(pkt.id);
+      if (!rc) return;
+      rc.netTarget = pkt;
+    },
+    onPeerFx: pkt => {
+      const rc = remoteCarsById.get(pkt.id);
+      if (!rc || mode !== 'racing') return;
+      if (pkt.type === 'fire' && pkt.itemId) {
+        rc.heldItem = pkt.itemId;
+        rc.itemAmmo = 1;
+        rc.rouletteTimer = 0;
+        weapons.useItem(rc, cars, trafficCars, null, Boolean(pkt.backward));
+      }
+    },
+    onPeerLeft: peerId => {
+      const rc = remoteCarsById.get(peerId);
+      if (!rc) return;
+      if (rc.mesh) ink.scene.remove(rc.mesh.root);
+      cars = cars.filter(c => c !== rc);
+      remoteCarsById.delete(peerId);
+      if (mode === 'racing') showBanner(`${rc.name} LEFT`, '#ebb543', 1.2);
+    },
+  });
+
+  const mpUi = createMultiplayerUi({
+    net,
+    getSelectedCarIdx: () => selectedCarIdx,
+    getSelectedWeatherIdx: () => selectedWeatherIdx,
+    onSelectCar: idx => {
+      selectedCarIdx = idx;
+      ui.updateCarStatsUI(idx);
+      document.querySelectorAll('.ride-btn').forEach((b, j) => b.classList.toggle('active', j === idx));
+      if (mode === 'title') rebuildGrid();
+    },
+    onSelectWeather: idx => applyWeather(idx),
+    onEnterLobby: () => {
+      document.getElementById('title-overlay')?.classList.add('hidden');
+    },
+    onLeaveLobby: () => {
+      mpActive = false;
+      mpMatchConfig = null;
+      ui.showTitle();
+    },
+    onCloseHub: () => {
+      if (mode === 'title') ui.showTitle();
+    },
+  });
+
+  document.getElementById('btn-open-mp')?.addEventListener('click', () => {
+    document.getElementById('title-overlay')?.classList.add('hidden');
+    mpUi.openHub('create');
   });
 
   // ---- Unified Keyboard + Touch + Native Gamepad Input (with Backward Aiming!) ----
@@ -504,6 +696,8 @@ async function boot() {
   }
 
   window.addEventListener('keydown', e => {
+    const tag = (document.activeElement?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || mpUi.isOpen()) return;
     ui.setInputMode('keyboard');
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     setKey(e.code, true);
@@ -675,6 +869,36 @@ async function boot() {
       const subDt = simDt * 0.5;
       for (let step = 0; step < 2; step++) {
         for (const c of cars) {
+          if (c.isRemote) {
+            if (c.netTarget) {
+              const nt = c.netTarget;
+              const k = 1 - Math.exp(-16 * subDt);
+              c.pos.x += (nt.x - c.pos.x) * k;
+              c.pos.y += (nt.y - c.pos.y) * k;
+              c.pos.z += (nt.z - c.pos.z) * k;
+              let dyaw = nt.yaw - c.yaw;
+              while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+              while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+              c.yaw += dyaw * k;
+              c.vf = nt.vf || 0;
+              c.vl = nt.vl || 0;
+              c.airY = nt.airY || 0;
+              c.roll = nt.roll || 0;
+              c.steerVisual = nt.sv || 0;
+              c.driftDir = nt.dd || 0;
+              c.driftTier = nt.dt || 0;
+              c.drifting = Math.abs(c.driftDir) > 0;
+              c.boostTimer = nt.bt || 0;
+              c.highlighterTimer = nt.ht || 0;
+              c.shieldTimer = nt.st || 0;
+              c.lap = nt.lap || 1;
+              c.raceProgress = nt.rp || 0;
+              c.finished = Boolean(nt.fin);
+              if (nt.ft) c.finishTime = nt.ft;
+              c.wheelSpin += c.vf * subDt * 1.45;
+            }
+            continue;
+          }
           stepCarPhysics(c, input, track, city.colliders, subDt, raceTime, racingActive, freeDrive, currentWeather.wetness, settings, aiContext);
           if (racingActive) resolveCarProps(c, city, handlePropSmash);
         }
@@ -691,6 +915,34 @@ async function boot() {
             hitStopTimer = Math.max(hitStopTimer, 0.032);
             registerWreck(player.pos);
           }
+        }
+      }
+
+      // Broadcast our local car state at 20 Hz when racing/driving in an Online Room!
+      if (mpActive && net.inRoom && player && (mode === 'racing' || mode === 'countdown' || mode === 'finished')) {
+        netSendTimer -= rawDt;
+        if (netSendTimer <= 0) {
+          netSendTimer = 0.05;
+          net.sendPlayerState({
+            x: +player.pos.x.toFixed(2),
+            y: +player.pos.y.toFixed(2),
+            z: +player.pos.z.toFixed(2),
+            yaw: +player.yaw.toFixed(3),
+            vf: +player.vf.toFixed(1),
+            vl: +player.vl.toFixed(1),
+            airY: +(player.airY || 0).toFixed(2),
+            roll: +(player.roll || 0).toFixed(3),
+            sv: +(player.steerVisual || 0).toFixed(2),
+            dd: player.driftDir || 0,
+            dt: player.driftTier || 0,
+            bt: +(player.boostTimer || 0).toFixed(2),
+            ht: +(player.highlighterTimer || 0).toFixed(2),
+            st: +(player.shieldTimer || 0).toFixed(2),
+            lap: player.lap,
+            rp: +player.raceProgress.toFixed(4),
+            fin: player.finished ? 1 : 0,
+            ft: player.finishTime ? +player.finishTime.toFixed(2) : 0,
+          });
         }
       }
 
@@ -945,6 +1197,11 @@ async function boot() {
     setCar: idx => { selectedCarIdx = idx; ui.updateCarStatsUI(idx); rebuildGrid(); },
     setInputMode: (m, id) => ui.setInputMode(m, id),
     showMobilePicker: () => ui.showMobilePicker(null),
+    openMpHub: (tab = 'create') => {
+      document.getElementById('title-overlay')?.classList.add('hidden');
+      mpUi.openHub(tab);
+    },
+    get mpRoom() { return net.room; },
     giveItem: itemId => {
       if (player) {
         player.rouletteTimer = 0;
@@ -956,6 +1213,9 @@ async function boot() {
     get state() {
       return {
         mode,
+        mpActive,
+        roomCode: net.room?.code || null,
+        roomPublic: net.room?.isPublic ?? null,
         inputMode: ui.inputMode,
         padType: ui.padType,
         weather: currentWeather.id,
@@ -964,10 +1224,18 @@ async function boot() {
         wrecks,
         wreckScore,
         comboCount,
-        cars: cars.map(c => ({ id: c.id, name: c.name, swatch: c.swatch })),
+        cars: cars.map(c => ({ id: c.id, name: c.name, swatch: c.swatch, isRemote: Boolean(c.isRemote) })),
       };
     },
   };
+
+  // Auto-join if someone opens a shared ?room=CODE invite link!
+  const inviteCode = sanitizeRoomCode(new URLSearchParams(window.location.search).get('room'));
+  if (inviteCode.length >= 4) {
+    document.getElementById('title-overlay')?.classList.add('hidden');
+    mpUi.openHub('join', inviteCode);
+    mpUi.doJoinByCode(inviteCode);
+  }
 
   requestAnimationFrame(frame);
 }

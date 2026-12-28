@@ -611,6 +611,261 @@
       font-weight: 700;
       color: #745d61;
     }
+
+    /* Online Multiplayer Rooms & Lobby Modal */
+    .mp-btn {
+      width: 100%;
+      margin-bottom: 8px;
+      background: #4e66b8;
+      color: #fbf5e7;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 2.5px solid #423134;
+      border-radius: 11px;
+      padding: 7px 12px;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #423134;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .mp-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #423134; }
+    .mp-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #423134; }
+
+    .mp-card {
+      width: min(540px, 94vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 16px 20px 15px;
+      text-align: left;
+    }
+    .mp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mp-header h2 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: #df533c;
+      text-shadow: 1.5px 1.5px 0 #423134;
+    }
+    .mp-status {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #423134;
+      background: #e1f2ee;
+      color: #265e59;
+    }
+    .mp-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mp-tab {
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 2px solid #423134;
+      background: #fbf5e7;
+      color: #4f3d41;
+      cursor: pointer;
+    }
+    .mp-tab.active {
+      background: #ebb543;
+      color: #3a2b2e;
+      box-shadow: 2px 2px 0 #423134;
+    }
+    .mp-panel.hidden { display: none; }
+    .mp-vis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 10px;
+    }
+    .mp-vis-card {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 10px;
+      background: #fbf5e7;
+      border: 2px solid #423134;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.1s ease, background 0.1s ease;
+    }
+    .mp-vis-card.active {
+      background: #f5e2ba;
+      box-shadow: 3px 3px 0 #423134;
+      transform: translate(-1px, -1px);
+    }
+    .mp-vis-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: #3a2b2e;
+    }
+    .mp-vis-desc {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      line-height: 1.2;
+      color: #6b5559;
+    }
+    .mp-text-input {
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 600;
+      background: #fffdf7;
+      color: #3a2b2e;
+      border: 2px solid #423134;
+      border-radius: 8px;
+      padding: 5px 9px;
+      width: 190px;
+    }
+    .mp-join-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mp-join-bar .mp-text-input {
+      flex: 1;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .mp-public-list {
+      max-height: 210px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .mp-room-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fbf5e7;
+      border: 2px solid #423134;
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .mp-room-name {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: #3a2b2e;
+    }
+    .mp-room-meta {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      color: #6b5559;
+    }
+    .mp-empty {
+      text-align: center;
+      padding: 18px 10px;
+      font-family: var(--font-hand);
+      font-size: 14px;
+      color: #745d61;
+    }
+    .mp-error {
+      min-height: 18px;
+      font-family: var(--font-hand);
+      font-size: 13.5px;
+      color: #b52b2b;
+      margin-top: 6px;
+      text-align: center;
+    }
+    .mp-code-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #fffaf0;
+      border: 2px dashed #423134;
+      border-radius: 11px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+    .mp-code-val {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #df533c;
+    }
+    .mp-vis-badge {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 2px solid #423134;
+      background: #d8f3dc;
+      color: #1f5c35;
+    }
+    .mp-vis-badge.is-private {
+      background: #f5d8e8;
+      color: #6b244e;
+    }
+    .mp-roster {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .mp-roster-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fbf5e7;
+      border: 1.5px solid #423134;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-family: var(--font-display);
+      font-size: 12px;
+    }
+    .mp-roster-row.is-me { background: #f5e6c4; }
+    .mp-roster-car {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #5b474b;
+    }
+    .mp-roster-car .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid #423134;
+      display: inline-block;
+    }
+    #mp-lobby-cars {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .mp-guest-note {
+      text-align: center;
+      font-family: var(--font-hand);
+      font-size: 14px;
+      color: #5b474b;
+      padding: 8px;
+      background: #fffaf0;
+      border: 1.5px dashed #7a6266;
+      border-radius: 9px;
+      margin-bottom: 10px;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -711,6 +966,7 @@
         <button id="btn-free-drive" class="secondary-btn">Free City Drive</button>
         <button id="btn-title-settings" class="pill-btn" style="padding:7px 10px;font-size:12px;border-radius:11px;">⚙ Settings</button>
       </div>
+      <button id="btn-open-mp" class="mp-btn">Online Rooms (Public &amp; Private)</button>
 
       <div id="controls-legend" class="controls-grid">
         <div><kbd>W</kbd><kbd>↑</kbd> Throttle</div>
@@ -895,8 +1151,161 @@
     </div>
   </div>
 
+  <div id="mp-hub-overlay" class="overlay hidden" style="z-index:18;background:rgba(46,34,37,0.40);backdrop-filter:blur(3px);">
+    <div class="sketch-card mp-card">
+      <div class="mp-header">
+        <h2>ONLINE ROOMS</h2>
+        <span id="mp-status-pill" class="mp-status">Connecting...</span>
+      </div>
+
+      <div class="set-group" style="margin-bottom:10px;">
+        <div class="set-row">
+          <label for="mp-player-name">Your Racer Name</label>
+          <input id="mp-player-name" class="mp-text-input" type="text" maxlength="16" placeholder="SketchRacer" />
+        </div>
+      </div>
+
+      <div class="mp-tabs">
+        <button id="mp-tab-create" class="mp-tab active" type="button">Create Room</button>
+        <button id="mp-tab-join" class="mp-tab" type="button">Public Rooms &amp; Code</button>
+      </div>
+
+      <div id="mp-panel-create" class="mp-panel">
+        <div class="mp-vis-grid">
+          <button id="mp-vis-public" class="mp-vis-card active" type="button">
+            <span class="mp-vis-title">🌍 Public Room</span>
+            <span class="mp-vis-desc">Visible in the live Public Rooms list so anyone online can join.</span>
+          </button>
+          <button id="mp-vis-private" class="mp-vis-card" type="button">
+            <span class="mp-vis-title">🔒 Private Room</span>
+            <span class="mp-vis-desc">Hidden from public list — join only with your 6-letter code or invite link.</span>
+          </button>
+        </div>
+
+        <div class="set-group">
+          <div class="set-row">
+            <label for="mp-room-name">Room Name</label>
+            <input id="mp-room-name" class="mp-text-input" type="text" maxlength="26" placeholder="Bellview Drift Club" />
+          </div>
+          <div class="set-row">
+            <label for="mp-create-mode">Game Mode</label>
+            <div class="set-ctrl">
+              <select id="mp-create-mode">
+                <option value="race">3-Lap Race</option>
+                <option value="freedrive">Free City Drive</option>
+              </select>
+            </div>
+          </div>
+          <div class="set-row">
+            <label for="mp-create-weather">Atmosphere</label>
+            <div class="set-ctrl"><select id="mp-create-weather"></select></div>
+          </div>
+          <div class="set-row">
+            <label for="mp-create-max">Max Players</label>
+            <div class="set-ctrl">
+              <select id="mp-create-max">
+                <option value="2">2 Players</option>
+                <option value="4">4 Players</option>
+                <option value="6" selected>6 Players</option>
+              </select>
+            </div>
+          </div>
+          <div class="set-row">
+            <label for="mp-create-ai">Fill Empty Race Slots with AI</label>
+            <div class="set-ctrl"><input id="mp-create-ai" type="checkbox" checked /></div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:0;margin-top:8px;">
+          <button id="mp-hub-close" class="pill-btn" style="padding:9px 14px;font-size:12.5px;" type="button">Back</button>
+          <button id="mp-btn-create" class="primary-btn" type="button">Create Public Room</button>
+        </div>
+      </div>
+
+      <div id="mp-panel-join" class="mp-panel hidden">
+        <div class="set-group">
+          <div class="set-group-title">Join Private or Public Room by Code</div>
+          <div class="mp-join-bar" style="margin-bottom:2px;">
+            <input id="mp-join-code" class="mp-text-input" type="text" maxlength="6" placeholder="E.G. K7P9QX" />
+            <button id="mp-btn-join-code" class="primary-btn" type="button">Join Code</button>
+          </div>
+        </div>
+
+        <div class="set-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <span class="set-group-title" style="margin:0;">Live Public Rooms</span>
+            <button id="mp-btn-refresh" class="pill-btn" style="padding:2px 9px;font-size:10.5px;" type="button">Refresh</button>
+          </div>
+          <div id="mp-public-list" class="mp-public-list">
+            <div class="mp-empty">Searching for public rooms...</div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:0;margin-top:8px;">
+          <button class="pill-btn" style="padding:9px 16px;font-size:12.5px;" type="button" onclick="document.getElementById('mp-hub-close').click()">Back</button>
+        </div>
+      </div>
+
+      <div id="mp-hub-error" class="mp-error"></div>
+    </div>
+  </div>
+
+  <div id="mp-lobby-overlay" class="overlay hidden" style="z-index:19;background:rgba(46,34,37,0.40);backdrop-filter:blur(3px);">
+    <div class="sketch-card mp-card">
+      <div class="mp-header">
+        <h2 id="mp-lobby-title">Bellview Room</h2>
+        <span id="mp-lobby-vis-badge" class="mp-vis-badge">PUBLIC ROOM</span>
+      </div>
+
+      <div class="mp-code-strip">
+        <div>
+          <div class="section-label" style="margin-bottom:1px;text-align:left;">Room Code</div>
+          <div id="mp-lobby-code" class="mp-code-val">------</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="mp-btn-copy-code" class="pill-btn" type="button">Copy Code</button>
+          <button id="mp-btn-copy-link" class="secondary-btn" style="padding:5px 10px;font-size:11.5px;" type="button">Copy Invite Link</button>
+        </div>
+      </div>
+
+      <div class="section-label" style="text-align:left;">Racers in Room</div>
+      <div id="mp-lobby-roster" class="mp-roster"></div>
+
+      <div class="section-label" style="text-align:left;">Your Ride</div>
+      <div id="mp-lobby-cars"></div>
+
+      <div id="mp-lobby-host-panel" class="set-group">
+        <div class="set-group-title">Host Room Controls</div>
+        <div class="set-row">
+          <label for="mp-lobby-mode">Mode</label>
+          <div class="set-ctrl">
+            <select id="mp-lobby-mode">
+              <option value="race">3-Lap Race</option>
+              <option value="freedrive">Free City Drive</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-row">
+          <label for="mp-lobby-weather">Atmosphere</label>
+          <div class="set-ctrl"><select id="mp-lobby-weather"></select></div>
+        </div>
+        <div class="set-row">
+          <span>Room Privacy</span>
+          <button id="mp-lobby-vis-toggle" class="pill-btn" type="button">Switch to Private</button>
+        </div>
+      </div>
+
+      <div id="mp-lobby-guest-note" class="mp-guest-note hidden">Waiting for host to start...</div>
+
+      <div class="btn-row" style="margin-bottom:0;margin-top:8px;">
+        <button id="mp-lobby-leave" class="pill-btn" style="padding:9px 14px;font-size:12.5px;" type="button">Leave Room</button>
+        <button id="mp-lobby-start" class="primary-btn" type="button">Start 3-Lap Race</button>
+      </div>
+    </div>
+  </div>
+
   <div id="error-box" class="hidden"></div>
 
-  <script type="module" src="./src/main.js?v=9"></script>
+  <script type="module" src="./src/main.js?v=10"></script>
 </body>
 </html>

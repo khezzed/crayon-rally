@@ -836,9 +836,11 @@ export function createHud(canvas, track) {
     for (const c of cars) {
       if (c === player) continue;
       const dist = player.pos.distanceTo(c.pos);
-      if (dist < 32 || dist > 220) continue;
+      const minD = c.isRemote ? 3 : 32;
+      const maxD = c.isRemote ? 260 : 220;
+      if (dist < minD || dist > maxD) continue;
 
-      _proj.set(c.pos.x, c.pos.y + 3.4, c.pos.z);
+      _proj.set(c.pos.x, c.pos.y + (c.isRemote ? 3.8 : 3.4), c.pos.z);
       _proj.project(camera);
       if (_proj.z < -1 || _proj.z > 1) continue;
 
@@ -846,9 +848,9 @@ export function createHud(canvas, track) {
       const sy = (-_proj.y * 0.5 + 0.5) * H;
       if (sx < 36 || sx > W - 36 || sy < 44 || sy > H - 44) continue;
 
-      const fadeIn = clamp((dist - 32) / 22, 0, 1);
-      const fadeOut = 1 - clamp((dist - 165) / 55, 0, 1);
-      ctx.globalAlpha = 0.88 * fadeIn * fadeOut;
+      const fadeIn = c.isRemote ? 1 : clamp((dist - 32) / 22, 0, 1);
+      const fadeOut = 1 - clamp((dist - (maxD - 55)) / 55, 0, 1);
+      ctx.globalAlpha = (c.isRemote ? 0.96 : 0.88) * fadeIn * fadeOut;
 
       ctx.fillStyle = c.swatch;
       ctx.strokeStyle = '#423134';
@@ -861,13 +863,15 @@ export function createHud(canvas, track) {
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = `700 10.5px ${FONT_DISPLAY}`;
+      ctx.font = `700 ${c.isRemote ? 12 : 10.5}px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.6;
       ctx.strokeStyle = '#f6eedb';
-      const label = `${Math.round(dist)}m`;
+      const label = c.isRemote
+        ? (dist > 45 ? `${c.name} · ${Math.round(dist)}m` : c.name)
+        : `${Math.round(dist)}m`;
       ctx.strokeText(label, sx, sy - 15);
-      ctx.fillStyle = '#3a2b2e';
+      ctx.fillStyle = c.isRemote ? '#2d2340' : '#3a2b2e';
       ctx.fillText(label, sx, sy - 15);
     }
     ctx.restore();
