@@ -103,63 +103,156 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   const root = ink.group(ink.scene);
   const pickupRoot = ink.group(ink.overlayScene);
 
-  // ---- 1. Semi-Transparent Chromatic Star-Core Pickups spread across 3–4 lanes on the 31m Boulevard! ----
+  // ---- 1. True WYSIWYG 3D Stationery Power-Up Pickups spread across 3–4 lanes on the 31m Boulevard! ----
+  // Every floating pickup shows the EXACT item it grants: Pencil, Paper Airplane, Paperclip, Pink Eraser, or Highlighter!
   const pickups = [];
   const rowZones = [
-    { u: 0.085, lats: [-10.8, 0.0, 10.8] },             // 3-lane spread
-    { u: 0.285, lats: [-11.2, -3.7, 3.7, 11.2] },       // 4-lane spread
-    { u: 0.500, lats: [-10.8, 0.0, 10.8] },             // 3-lane spread
-    { u: 0.715, lats: [-11.2, -3.7, 3.7, 11.2] },       // 4-lane spread
-    { u: 0.895, lats: [-10.8, 0.0, 10.8] },             // 3-lane spread
+    { u: 0.075, items: [
+      { lat: -10.8, id: 'plane' },
+      { lat:   0.0, id: 'pencil' },
+      { lat:  10.8, id: 'shield' },
+    ] },
+    { u: 0.295, items: [
+      { lat: -11.2, id: 'eraser' },
+      { lat:  -3.7, id: 'highlighter' },
+      { lat:   3.7, id: 'pencil' },
+      { lat:  11.2, id: 'plane' },
+    ] },
+    { u: 0.500, items: [
+      { lat: -10.8, id: 'highlighter' },
+      { lat:   0.0, id: 'shield' },
+      { lat:  10.8, id: 'eraser' },
+    ] },
+    { u: 0.715, items: [
+      { lat: -11.2, id: 'plane' },
+      { lat:  -3.7, id: 'pencil' },
+      { lat:   3.7, id: 'shield' },
+      { lat:  11.2, id: 'highlighter' },
+    ] },
+    { u: 0.895, items: [
+      { lat: -10.8, id: 'eraser' },
+      { lat:   0.0, id: 'plane' },
+      { lat:  10.8, id: 'pencil' },
+    ] },
   ];
 
-  const starGeo = new T.OctahedronGeometry(0.98, 0);
-  const ringGeoA = new T.TorusGeometry(1.45, 0.12, 6, 20);
-  const ringGeoB = new T.TorusGeometry(1.24, 0.095, 6, 18);
-  const groundHaloGeo = new T.RingGeometry(1.0, 1.42, 20);
+  const groundHaloGeo = new T.RingGeometry(1.15, 1.62, 22);
   groundHaloGeo.rotateX(-pi / 2);
+
+  // Build an unmistakable, slightly semi-transparent 3D stationery model for each pickup type!
+  function buildPickupVisual(itemId, parent) {
+    const g = ink.group(parent);
+
+    if (itemId === 'pencil') {
+      // Classic #2 Yellow Wooden Pencil tilted heroically at 36°!
+      const tilt = ink.group(g);
+      tilt.rotation.set(0.32, 0, -0.58);
+      tilt.scale.setScalar(1.85);
+      const barrel = ink.cyl(tilt, 'f7cc45/ba7d1d', 0, 0, 0, 0.28, 0.28, 2.35, 6, 1.0, ink.kind.wax, null, true);
+      barrel.rotation.x = pi / 2;
+      const cone = ink.cyl(tilt, 'edd4a4/b89154', 0, 0, 1.54, 0.04, 0.28, 0.78, 6, 0.95, ink.kind.wood, null, true);
+      cone.rotation.x = pi / 2;
+      const tip = ink.cyl(tilt, '38303a/1e1920', 0, 0, 1.98, 0.01, 0.11, 0.28, 6, 0.9, ink.kind.ink, null, true);
+      tip.rotation.x = pi / 2;
+      const fer = ink.cyl(tilt, 'dce0ea/9aa2b5', 0, 0, -1.30, 0.29, 0.29, 0.32, 8, 0.88, ink.kind.porcelain, null, true);
+      fer.rotation.x = pi / 2;
+      const er = ink.cyl(tilt, 'f0829c/b04661', 0, 0, -1.62, 0.28, 0.28, 0.40, 8, 0.92, ink.kind.wax, null, true);
+      er.rotation.x = pi / 2;
+      return { g, haloCol: 'fae170/d99b2a' };
+    }
+
+    if (itemId === 'plane') {
+      // Crisp Origami Paper Airplane hovering & banked cleanly in flight!
+      const tilt = ink.group(g);
+      tilt.rotation.set(-0.18, 0, 0.16);
+      tilt.scale.setScalar(1.65);
+      const wingPos = [
+        0, 0.12, 1.95,  -1.75, 0.08, -1.25,  -0.22, 0.02, -1.05,
+        0, 0.12, 1.95,   0.22, 0.02, -1.05,   1.75, 0.08, -1.25,
+        0, 0.12, 1.95,  -0.22, 0.02, -1.05,   0, -0.55, -0.95,
+        0, 0.12, 1.95,   0, -0.55, -0.95,     0.22, 0.02, -1.05,
+      ];
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(wingPos, 3));
+      geo.computeVertexNormals();
+      ink.paint(geo, 'faf4e4/cfc2a8', tilt, 1.15, ink.kind.porcelain, null, true);
+      ink.box(tilt, 'df533c/9c222e', 0, 0.15, 0.25, 0.30, 0.07, 1.75, 0.85, ink.kind.wax, null, true);
+      ink.box(tilt, '4db3a3/226b76', -1.18, 0.11, -0.82, 0.62, 0.06, 0.78, 0.8, ink.kind.wax, null, true);
+      ink.box(tilt, '4db3a3/226b76', 1.18, 0.11, -0.82, 0.62, 0.06, 0.78, 0.8, ink.kind.wax, null, true);
+      return { g, haloCol: '5ce0cc/227d80' };
+    }
+
+    if (itemId === 'shield') {
+      // Iconic Giant Sculpted Bent-Wire Paperclip standing upright!
+      const clip = ink.group(g);
+      clip.rotation.z = -0.22;
+      clip.scale.setScalar(1.72);
+      const cCol = '6c8be6/35498f';
+      const wireR = 0.135;
+      // Outer left & right straight wires
+      ink.cyl(clip, cCol, -0.58, 0.05, 0, wireR, wireR, 2.05, 8, 0.9, ink.kind.enamel, null, true);
+      ink.cyl(clip, cCol,  0.58, 0.22, 0, wireR, wireR, 1.75, 8, 0.9, ink.kind.enamel, null, true);
+      // Inner left & right straight wires
+      ink.cyl(clip, cCol, -0.26, 0.15, 0, wireR, wireR, 1.55, 8, 0.9, ink.kind.enamel, null, true);
+      ink.cyl(clip, cCol,  0.26, -0.10, 0, wireR, wireR, 1.10, 8, 0.9, ink.kind.enamel, null, true);
+      // Top outer U-bend arch
+      const topArch = ink.paint(new T.TorusGeometry(0.58, wireR, 7, 16, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
+      topArch.position.set(0, 1.08, 0);
+      // Bottom outer U-bend arch
+      const botArch = ink.paint(new T.TorusGeometry(0.42, wireR, 7, 16, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
+      botArch.rotation.z = pi;
+      botArch.position.set(-0.16, -0.96, 0);
+      // Top inner U-bend arch
+      const midArch = ink.paint(new T.TorusGeometry(0.26, wireR, 7, 14, pi), cCol, clip, 0.9, ink.kind.enamel, null, true);
+      midArch.position.set(0, 0.90, 0);
+      return { g, haloCol: '758ce8/3c4c96' };
+    }
+
+    if (itemId === 'eraser') {
+      // Chunky Two-Tone Classic Pink & Sky-Blue Rubber Eraser with Paper Sleeve!
+      const tilt = ink.group(g);
+      tilt.rotation.set(0.32, 0, -0.28);
+      tilt.scale.setScalar(1.68);
+      ink.box(tilt, 'f27996/b53c5d', 0, 0, 0.52, 1.55, 0.68, 1.45, 1.0, ink.kind.wax, null, true);
+      ink.box(tilt, '6ca8db/376594', 0, 0, -0.68, 1.55, 0.68, 0.95, 1.0, ink.kind.wax, null, true);
+      ink.box(tilt, 'faf3e1/cfc2a8', 0, 0, -0.08, 1.62, 0.74, 0.56, 0.9, ink.kind.porcelain, null, true);
+      return { g, haloCol: 'f27996/b53c5d' };
+    }
+
+    // 'highlighter' — Chunky Neon-Yellow Chisel-Tip Highlighter Marker!
+    const tilt = ink.group(g);
+    tilt.rotation.set(0.28, 0, -0.52);
+    tilt.scale.setScalar(1.72);
+    ink.box(tilt, 'fff04a/d4971a', 0, 0, -0.15, 0.92, 0.52, 2.05, 1.0, ink.kind.enamel, null, true);
+    ink.box(tilt, 'faf4e4/cfc2a8', 0, 0, 0.98, 0.84, 0.46, 0.34, 0.9, ink.kind.porcelain, null, true);
+    ink.box(tilt, '38303a/1e1920', 0, 0, -1.28, 0.94, 0.54, 0.36, 0.9, ink.kind.ink, null, true);
+    // Glowing angled chisel nib
+    const nib = ink.box(tilt, 'fff666/e8a81c', 0, 0.04, 1.32, 0.58, 0.24, 0.44, 0.92, ink.kind.enamel, null, true);
+    nib.rotation.x = -0.35;
+    return { g, haloCol: 'fff04a/d4971a' };
+  }
 
   for (const zone of rowZones) {
     let idx = Math.floor(zone.u * track.samples.length) % track.samples.length;
     while (track.samples[idx]?.isGap) idx = (idx + 3) % track.samples.length;
     const s = track.samples[idx];
-    for (let j = 0; j < zone.lats.length; j++) {
-      const lat = zone.lats[j];
+    for (let j = 0; j < zone.items.length; j++) {
+      const { lat, id: itemId } = zone.items[j];
       const groundPos = s.pos.clone().addScaledVector(s.right, lat);
       groundPos.y = s.pos.y + lat * s.right.y + 0.07;
 
       const wrapG = ink.group(pickupRoot, groundPos.x, groundPos.y, groundPos.z);
-      ink.paint(groundHaloGeo.clone(), 'fae170/d99b2a', wrapG, 0.55, ink.kind.enamel, null, true);
+      const coreWrap = ink.group(wrapG, 0, 2.25, 0);
+      const { g: itemMesh, haloCol } = buildPickupVisual(itemId, coreWrap);
 
-      const coreWrap = ink.group(wrapG, 0, 1.7, 0);
-      const coreMesh = ink.paint(starGeo.clone(), 'fce068/e08b26', coreWrap, 1.1, ink.kind.enamel, null, true);
-      const coreB = ink.paint(starGeo.clone(), 'df533c/9c222e', coreWrap, 0.95, ink.kind.enamel, null, true);
-      coreB.rotation.set(pi / 4, pi / 4, 0);
-      coreB.scale.setScalar(0.76);
-
-      const ringA = ink.paint(ringGeoA.clone(), '4db3a3/226b76', coreWrap, 0.92, ink.kind.wax, null, true);
-      ringA.rotation.x = 0.85;
-      const ringB = ink.paint(ringGeoB.clone(), '7582cc/42498a', coreWrap, 0.88, ink.kind.wax, null, true);
-      ringB.rotation.x = -0.85;
-      ringB.rotation.y = 0.7;
-
-      const satellites = ink.group(coreWrap);
-      const satCols = ['df533c/9c222e', '4db3a3/226b76', 'fae068/d4972a'];
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * tau;
-        const tip = ink.cyl(satellites, satCols[k], cos(a) * 1.54, 0, sin(a) * 1.54, 0.02, 0.17, 0.48, 6, 0.8, ink.kind.enamel, null, true);
-        tip.rotation.z = pi / 2;
-        tip.rotation.y = -a;
-      }
+      ink.paint(groundHaloGeo.clone(), haloCol, wrapG, 0.58, ink.kind.enamel, null, true);
 
       pickups.push({
         node: wrapG,
         coreWrap,
-        coreMesh,
-        ringA,
-        ringB,
-        satellites,
-        basePos: groundPos.clone().add(v(0, 1.5, 0)),
+        itemMesh,
+        itemId,
+        basePos: groundPos.clone().add(v(0, 1.65, 0)),
         lat,
         active: true,
         respawnTimer: 0,
@@ -547,7 +640,7 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
 
   // ---- 5. Step Pickups, Projectiles, Traps, Shields, Turbo Jets & Smart AI Aiming ----
   function step(dt, t, racers, trafficCars, colliders, city, player, freeDrive, showBanner, onWreck) {
-    // 1. Animate & check semi-transparent Chromatic Star-Core pickups
+    // 1. Animate & check WYSIWYG 3D Stationery Power-Up pickups (what you see is exactly what you get!)
     for (const pk of pickups) {
       if (!pk.active) {
         pk.respawnTimer -= dt;
@@ -557,17 +650,13 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
         }
         continue;
       }
-      pk.coreWrap.position.y = 1.7 + sin(t * 3.1 + pk.phase) * 0.28;
-      pk.coreMesh.rotation.y = t * 2.4 + pk.phase;
-      pk.ringA.rotation.z = t * 2.2 + pk.phase;
-      pk.ringA.rotation.y = t * 1.1;
-      pk.ringB.rotation.z = -t * 1.9 + pk.phase;
-      pk.satellites.rotation.y = -t * 3.4 + pk.phase;
+      pk.coreWrap.position.y = 2.25 + sin(t * 3.0 + pk.phase) * 0.30;
+      pk.itemMesh.rotation.y = t * 1.85 + pk.phase;
 
       for (const c of racers) {
         const dx = c.pos.x - pk.basePos.x;
         const dz = c.pos.z - pk.basePos.z;
-        if (dx * dx + dz * dz < 4.1 * 4.1) {
+        if (dx * dx + dz * dz < 4.2 * 4.2) {
           // ALWAYS disappear immediately when taken by any car!
           pk.active = false;
           pk.node.visible = false;
@@ -575,22 +664,25 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
           vfx.burstPickupCollect(pk.basePos);
           spawnBurst(pk.basePos, 6, true);
 
-          if (!c.heldItem && c.rouletteTimer <= 0) {
-            const sorted = [...racers].sort((a, b) => b.raceProgress - a.raceProgress);
-            const rank = sorted.indexOf(c) + 1;
-            c.pendingItem = rollItem(rank, racers.length, freeDrive);
-            c.rouletteTimer = c.isPlayer ? 0.85 : 0.3;
-            if (c.isPlayer) audio.playWeapon('pickup');
-          } else if (c.heldItem && c.rouletteTimer <= 0) {
-            // If already carrying an attack item with <3 uses, top up +1 charge; otherwise grant a crisp mini-boost!
-            const maxUses = ITEMS[c.heldItem]?.uses || 1;
-            if (maxUses > 1 && c.itemAmmo < maxUses) {
-              c.itemAmmo = Math.min(maxUses, c.itemAmmo + 1);
-            } else {
-              c.boostTimer = Math.max(c.boostTimer, 0.55);
-              c.boostTier = Math.max(c.boostTier, 1);
+          const picked = pk.itemId;
+          const info = ITEMS[picked];
+          const maxUses = info?.uses || 1;
+          c.rouletteTimer = 0;
+          c.pendingItem = null;
+
+          if (c.heldItem === picked && maxUses > 1 && c.itemAmmo < maxUses) {
+            c.itemAmmo = Math.min(maxUses, c.itemAmmo + 1);
+          } else {
+            c.heldItem = picked;
+            c.itemAmmo = maxUses;
+          }
+
+          if (c.isPlayer) {
+            audio.playWeapon('ready');
+            if (showBanner && info) {
+              const usesTag = maxUses > 1 ? ` ×${c.itemAmmo}` : '';
+              showBanner(`${info.name.toUpperCase()}${usesTag}`, info.color, 0.95);
             }
-            if (c.isPlayer) audio.playWeapon('pickup');
           }
           break;
         }
