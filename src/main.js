@@ -1214,7 +1214,11 @@ async function boot() {
       cameraRig.update(rawDt, t, mode, player, settings);
     }
 
-    audio.update(player, mode === 'racing' || mode === 'countdown', input.throttle);
+    audio.update(player, mode === 'racing' || mode === 'countdown', input.throttle, {
+      isCountdown: mode === 'countdown',
+      isFinalLap: !freeDrive && player && player.lap >= activeTotalLaps,
+      nearbyCars: freeDrive ? trafficCars : cars,
+    });
 
     const sorted = [...cars].sort((a, b) => b.raceProgress - a.raceProgress);
     const rank = sorted.indexOf(player) + 1;
@@ -1335,6 +1339,14 @@ async function boot() {
     loadMap('canyon');
     startSession(true);
     window.__crayonRally.teleportToU(0.245, 0, 0);
+  } else if (urlParams.get('preview') === 'canyon_town') {
+    loadMap('canyon');
+    startSession(true);
+    window.__crayonRally.teleportToU(0.015, 0, 0);
+  } else if (urlParams.get('preview') === 'canyon_saloon') {
+    loadMap('canyon');
+    startSession(true);
+    window.__crayonRally.teleportToU(0.336, 0, 0);
   } else if (urlParams.get('preview') === 'pickups') {
     loadMap('bellview');
     startSession(true);

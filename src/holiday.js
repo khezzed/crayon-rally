@@ -730,16 +730,31 @@ export function buildHolidayScenery(ink, track) {
     aR.rotation.z = -0.32;
   }
 
-  function addGingerbreadChalet(parent, x, y, z, yaw, w, h, d, wallCol, roofCol) {
-    const cg = ink.group(parent, x, y, z);
-    cg.rotation.y = yaw;
-    // Stone foundation + cozy timber/gingerbread chalet walls
-    ink.box(cg, 'cdd6e0/8c99ab', 0, 0.6, 0, w + 0.4, 1.2, d + 0.4, 0.9, ink.kind.stone);
-    ink.box(cg, wallCol, 0, 1.2 + h * 0.5, 0, w, h, d, 0.94, ink.kind.wood);
+  // ---- Reusable Richly Detailed Alpine Holiday Architecture Builders ----
+  function addWinterWindow(g, x, y, z, w, h, rotY = 0, opts = {}) {
+    const wg = ink.group(g, x, y, z);
+    wg.rotation.y = rotY;
+    const warm = opts.warm !== false;
+    const frameCol = opts.frameCol || '6e4122/3f2210';
+    ink.box(wg, frameCol, 0, 0, 0.08, w + 0.34, h + 0.34, 0.16, 0.78, ink.kind.wood);
+    ink.box(wg, warm ? 'ffe885/e09c2b' : '82b5d6/436d91', 0, 0, 0.13, w, h, 0.08, 0.65, ink.kind.enamel);
+    // Crisp wooden cross mullions
+    ink.box(wg, frameCol, 0, 0, 0.17, 0.11, h + 0.04, 0.06, 0.55, ink.kind.wood);
+    ink.box(wg, frameCol, 0, 0.05, 0.17, w + 0.04, 0.11, 0.06, 0.55, ink.kind.wood);
+    // Snow-laden windowsill ledge
+    ink.box(wg, 'f7fbff/bfd0e6', 0, -h * 0.5 - 0.18, 0.22, w + 0.52, 0.24, 0.34, 0.68, ink.kind.porcelain);
+    if (opts.shutter) {
+      const sw = Math.min(0.68, w * 0.36);
+      ink.box(wg, opts.shutter, -(w * 0.5 + sw * 0.5 + 0.12), 0, 0.14, sw, h + 0.16, 0.11, 0.72, ink.kind.wax);
+      ink.box(wg, opts.shutter, +(w * 0.5 + sw * 0.5 + 0.12), 0, 0.14, sw, h + 0.16, 0.11, 0.72, ink.kind.wax);
+    }
+    if (opts.garland) {
+      ink.box(wg, '2d7849/18472e', 0, h * 0.5 + 0.22, 0.20, w + 0.55, 0.26, 0.22, 0.68, ink.kind.leaf);
+    }
+  }
 
-    // Pitched snowy alpine roof (thick snow blanket over festive shingles!)
-    const roofH = Math.max(3.6, w * 0.32);
-    const hw = w * 0.5 + 0.85, hd = d * 0.5 + 0.85;
+  function addSnowRoof(parent, yBase, w, d, roofH, roofCol, opts = {}) {
+    const hw = w * 0.5 + 0.95, hd = d * 0.5 + 0.95;
     const rPos = [
       -hw, 0, hd,  hw, 0, hd,  hw, roofH, 0,  -hw, 0, hd,  hw, roofH, 0, -hw, roofH, 0,
        hw, 0, -hd, -hw, 0, -hd, -hw, roofH, 0,  hw, 0, -hd, -hw, roofH, 0,  hw, roofH, 0,
@@ -749,119 +764,376 @@ export function buildHolidayScenery(ink, track) {
     const rGeo = new T.BufferGeometry();
     rGeo.setAttribute('position', new T.Float32BufferAttribute(rPos, 3));
     rGeo.computeVertexNormals();
-    const rMesh = ink.paint(rGeo, roofCol, cg, 0.92, ink.kind.wax);
-    rMesh.position.y = 1.2 + h;
+    const rMesh = ink.paint(rGeo, roofCol, parent, 0.94, ink.kind.wax);
+    rMesh.position.y = yBase;
 
-    // Thick pillowy snow layer crowning the pitched roof!
-    const snowRoof = ink.paint(rGeo.clone(), 'f7fbff/bfd0e6', cg, 0.78, ink.kind.porcelain);
-    snowRoof.position.y = 1.2 + h + 0.42;
-    snowRoof.scale.set(1.01, 0.98, 1.01);
+    // Thick pillowy snow blanket crowning the pitched alpine roof!
+    const snowRoof = ink.paint(rGeo.clone(), 'f7fbff/bfd0e6', parent, 0.76, ink.kind.porcelain);
+    snowRoof.position.y = yBase + 0.42;
+    snowRoof.scale.set(1.015, 0.97, 1.015);
 
-    // Brick chimney with snow rim
-    ink.box(cg, 'c95740/852720', w * 0.28, 1.2 + h + roofH * 0.68, -d * 0.16, 1.4, 3.2, 1.4, 0.88, ink.kind.stone);
-    ink.box(cg, 'f7fbff/bfd0e6', w * 0.28, 1.2 + h + roofH * 0.68 + 1.65, -d * 0.16, 1.65, 0.38, 1.65, 0.72, ink.kind.porcelain);
+    // Snow-capped brick chimney
+    const cx = opts.chimneyX ?? w * 0.28;
+    ink.box(parent, 'c95740/852720', cx, yBase + roofH * 0.66, -d * 0.16, 1.45, 3.4, 1.45, 0.88, ink.kind.stone);
+    ink.box(parent, 'f7fbff/bfd0e6', cx, yBase + roofH * 0.66 + 1.75, -d * 0.16, 1.72, 0.42, 1.72, 0.72, ink.kind.porcelain);
 
-    // Warm glowing golden Christmas chalet windows + festive door with holly wreath!
-    const fz = d * 0.5 + 0.12;
-    ink.box(cg, '7d4724/4a2812', 0, 2.55, fz, 2.1, 3.1, 0.22, 0.88, ink.kind.wood);
-    ink.paint(new T.TorusGeometry(0.52, 0.16, 6, 14), '2d7849/18472e', cg, 0.75, ink.kind.leaf).position.set(0, 3.0, fz + 0.16);
-    ink.oval(cg, 'e03a3e/961b26', 0, 2.55, fz + 0.22, 0.22, 0.22, 0.14, 0.7, null, ink.kind.enamel, 6);
+    // Optional cozy front dormer window popping out of the snowy roof!
+    if (opts.dormer) {
+      const dg = ink.group(parent, opts.dormerX ?? 0, yBase + roofH * 0.34, hd * 0.48);
+      ink.box(dg, opts.dormerWall || 'f2e3cc/c2ad8e', 0, 0.85, 0, 2.5, 1.85, 2.3, 0.85, ink.kind.porcelain);
+      addWinterWindow(dg, 0, 0.9, 1.15, 1.25, 1.15, 0, { warm: true });
+      const dr = ink.box(dg, 'f7fbff/bfd0e6', 0, 2.0, 0.15, 3.0, 0.55, 2.8, 0.78, ink.kind.porcelain);
+      dr.rotation.x = 0.24;
+    }
 
-    for (const wx of [-w * 0.31, w * 0.31]) {
-      ink.box(cg, 'ffe67a/d98d1e', wx, 3.2, fz, 2.1, 2.0, 0.16, 0.78, ink.kind.enamel);
-      ink.box(cg, 'f7fbff/bfd0e6', wx, 2.12, fz + 0.16, 2.35, 0.28, 0.35, 0.7, ink.kind.porcelain);
-      if (h > 6.4) {
-        ink.box(cg, 'ffe67a/d98d1e', wx, 6.2, fz, 2.0, 1.9, 0.16, 0.78, ink.kind.enamel);
+    // Colorful glowing Christmas string lights lining the front eave!
+    const lightCols = ['ff595e/a81c26', 'ffe855/d98d1e', '4ee0cc/227d80', '66b2ff/245d99'];
+    const nBulbs = Math.max(5, Math.floor(w / 1.7));
+    for (let b = 0; b < nBulbs; b++) {
+      const bx = lerp(-hw + 0.65, hw - 0.65, b / (nBulbs - 1));
+      ink.oval(parent, lightCols[b % lightCols.length], bx, yBase - 0.14, hd + 0.06, 0.24, 0.28, 0.24, 0.65, null, ink.kind.enamel, 6);
+    }
+  }
+
+  // 1. Half-Timbered Bavarian Alpine Chalet (Stone Plinth, Timber Framing, Carved Balcony, Shuttered Windows & Dormer!)
+  function addAlpineChalet(parent, x, y, z, yaw, w, h, d, wallCol, roofCol, shutterCol = '2f7a4d/194730', registerCol = true) {
+    const cg = ink.group(parent, x, y, z);
+    cg.rotation.y = yaw;
+    const timber = '6e4122/3f2210';
+
+    // Deep snow-anchored alpine stone foundation so it NEVER floats on hillsides!
+    ink.box(cg, 'c7d1de/8493a8', 0, -0.5, 0, w + 0.55, 3.4, d + 0.55, 0.90, ink.kind.stone);
+    ink.box(cg, wallCol, 0, 1.2 + h * 0.5, 0, w, h, d, 0.94, ink.kind.porcelain);
+
+    // Authentic half-timber corner posts, horizontal floor-line belt & diagonal timber braces!
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        ink.box(cg, timber, sx * (w * 0.5 - 0.08), 1.2 + h * 0.5, sz * (d * 0.5 - 0.08), 0.42, h + 0.06, 0.42, 0.78, ink.kind.wood);
+      }
+    }
+    if (h > 5.8) {
+      ink.box(cg, timber, 0, 1.2 + h * 0.52, 0, w + 0.28, 0.36, d + 0.28, 0.80, ink.kind.wood);
+    }
+
+    // Carved Wooden Alpine Balcony on upper floor (when tall enough)
+    const fz = d * 0.5;
+    if (h > 6.2) {
+      const by = 1.2 + h * 0.52;
+      const bw = w * 0.68;
+      ink.box(cg, '8c562e/543018', 0, by, fz + 0.95, bw, 0.28, 1.9, 0.85, ink.kind.wood);
+      ink.box(cg, 'f7fbff/bfd0e6', 0, by + 0.18, fz + 1.65, bw + 0.15, 0.16, 0.45, 0.65, ink.kind.porcelain);
+      ink.box(cg, '784724/472712', 0, by + 1.05, fz + 1.82, bw, 0.18, 0.18, 0.72, ink.kind.wood);
+      for (let rx = -bw * 0.46; rx <= bw * 0.47; rx += 0.95) {
+        ink.box(cg, '784724/472712', rx, by + 0.56, fz + 1.82, 0.14, 0.95, 0.14, 0.62, ink.kind.wood);
+      }
+      for (const cx of [-bw * 0.38, 0, bw * 0.38]) {
+        ink.box(cg, timber, cx, by - 0.38, fz + 0.65, 0.28, 0.55, 1.25, 0.72, ink.kind.wood);
       }
     }
 
-    // Colorful glowing Christmas string lights lining the front roof eave!
-    const lightCols = ['ff595e/a81c26', 'ffe855/d98d1e', '4ee0cc/227d80', '66b2ff/245d99'];
-    const nBulbs = Math.max(5, Math.floor(w / 1.8));
-    for (let b = 0; b < nBulbs; b++) {
-      const bx = lerp(-hw + 0.7, hw - 0.7, b / (nBulbs - 1));
-      ink.oval(cg, lightCols[b % lightCols.length], bx, 1.05 + h, hd + 0.08, 0.24, 0.28, 0.24, 0.65, null, ink.kind.enamel, 6);
+    // Cozy Front Timber Doorway with Holiday Holly Wreath, Red Bow, Porch Awning & Golden Lantern!
+    ink.box(cg, '7d4724/4a2812', 0, 2.55, fz + 0.08, 2.15, 3.1, 0.24, 0.88, ink.kind.wood);
+    ink.box(cg, 'f7fbff/bfd0e6', 0, 4.35, fz + 0.62, 3.1, 0.34, 1.25, 0.75, ink.kind.porcelain);
+    ink.paint(new T.TorusGeometry(0.54, 0.17, 6, 14), '2d7849/18472e', cg, 0.75, ink.kind.leaf).position.set(0, 3.0, fz + 0.24);
+    ink.oval(cg, 'e03a3e/961b26', 0, 2.54, fz + 0.30, 0.24, 0.24, 0.14, 0.7, null, ink.kind.enamel, 6);
+    ink.oval(cg, 'ffe875/d98d1e', 1.48, 3.45, fz + 0.26, 0.24, 0.32, 0.24, 0.68, null, ink.kind.enamel, 6);
+
+    // Multi-pane glowing shuttered windows on FRONT & BOTH SIDES!
+    for (const wx of [-w * 0.32, w * 0.32]) {
+      addWinterWindow(cg, wx, 3.05, fz, 1.85, 1.85, 0, { shutter: shutterCol, warm: true, garland: true });
+      if (h > 6.2) {
+        addWinterWindow(cg, wx, 1.2 + h * 0.76, fz, 1.75, 1.75, 0, { shutter: shutterCol, warm: true });
+      }
+    }
+    for (const side of [-1, 1]) {
+      addWinterWindow(cg, side * (w * 0.5), 3.1, 0, 1.8, 1.75, side * (pi / 2), { shutter: shutterCol, warm: true });
+      if (h > 6.2) {
+        addWinterWindow(cg, side * (w * 0.5), 1.2 + h * 0.76, 0, 1.7, 1.65, side * (pi / 2), { shutter: shutterCol, warm: rng() < 0.7 });
+      }
     }
 
-    registerCollider(x, z, w + 0.6, d + 0.6, yaw);
-    placed.push({ x, z, r: Math.hypot(w, d) * 0.5 + 2.5 });
+    const roofH = Math.max(3.6, w * 0.33);
+    addSnowRoof(cg, 1.2 + h, w, d, roofH, roofCol, { dormer: w >= 10.5, dormerWall: wallCol });
+
+    if (registerCol) {
+      registerCollider(x, z, w + 0.6, d + 0.6, yaw);
+      placed.push({ x, z, r: Math.hypot(w, d) * 0.5 + 1.8 });
+    }
   }
 
+  // 2. Grand Two-Story Alpine Ski Lodge & Fireplace Resort Inn (Stone Chimney Tower, Skis & Grand Gable Glass!)
+  function addSkiLodge(parent, x, y, z, yaw) {
+    const lg = ink.group(parent, x, y, z);
+    lg.rotation.y = yaw;
+    const w = 20.5, h = 8.4, d = 12.0;
+
+    // Deep stone base + warm cedar log walls
+    ink.box(lg, 'c2ccd9/7f8ea3', 0, -0.5, 0, w + 0.7, 3.4, d + 0.7, 0.90, ink.kind.stone);
+    ink.box(lg, 'c9874e/824d22', 0, 1.2 + h * 0.5, 0, w, h, d, 0.95, ink.kind.wood);
+    ink.box(lg, '6e4122/3f2210', 0, 5.4, 0, w + 0.35, 0.42, d + 0.35, 0.82, ink.kind.wood);
+
+    // Tall exterior cobblestone fireplace chimney climbing the right facade!
+    ink.box(lg, 'aeb9c7/707d91', w * 0.5 + 0.8, 7.6, -1.2, 2.4, 15.8, 3.2, 0.92, ink.kind.stone);
+    ink.box(lg, 'f7fbff/bfd0e6', w * 0.5 + 0.8, 15.7, -1.2, 2.7, 0.48, 3.5, 0.75, ink.kind.porcelain);
+
+    // Grand Front Covered Timber Portico with A-Frame Gable Glass & Glowing Lodge Sign!
+    const fz = d * 0.5;
+    for (const px of [-3.8, 3.8]) {
+      ink.cyl(lg, '6e4122/3f2210', px, 3.8, fz + 2.4, 0.38, 0.44, 5.6, 8, 0.85, ink.kind.wood);
+      ink.box(lg, 'c2ccd9/7f8ea3', px, 1.1, fz + 2.4, 1.15, 1.2, 1.15, 0.85, ink.kind.stone);
+    }
+    ink.box(lg, '784724/472712', 0, 6.6, fz + 2.4, 8.6, 0.52, 0.52, 0.85, ink.kind.wood);
+    const pRoof = ink.box(lg, 'f7fbff/bfd0e6', 0, 7.6, fz + 1.4, 9.6, 0.68, 4.4, 0.85, ink.kind.porcelain);
+    pRoof.rotation.x = 0.24;
+    // Glowing golden lodge signboard on portico beam
+    ink.box(lg, '2f7a4d/194730', 0, 6.6, fz + 2.75, 6.4, 1.25, 0.24, 0.88, ink.kind.wax);
+    ink.box(lg, 'ffe866/e08b26', 0, 6.6, fz + 2.90, 5.4, 0.65, 0.12, 0.72, ink.kind.enamel);
+
+    // Grand double doorway + giant glowing panoramic fireplace lodge windows!
+    ink.box(lg, '6e4122/3f2210', 0, 2.75, fz + 0.1, 3.2, 3.5, 0.24, 0.88, ink.kind.wood);
+    ink.paint(new T.TorusGeometry(0.62, 0.18, 6, 14), '2d7849/18472e', lg, 0.75, ink.kind.leaf).position.set(0, 3.2, fz + 0.26);
+    for (const wx of [-6.8, 6.8]) {
+      addWinterWindow(lg, wx, 3.2, fz, 3.0, 2.2, 0, { shutter: 'e03a3e/961b26', warm: true, garland: true });
+      addWinterWindow(lg, wx, 7.2, fz, 2.8, 2.0, 0, { shutter: '2f7a4d/194730', warm: true });
+    }
+    addWinterWindow(lg, 0, 7.2, fz, 3.6, 2.1, 0, { warm: true });
+
+    // Colorful Alpine Skis leaning in a snow rack outside the lodge porch!
+    const skiCols = ['e03a3e/961b26', '4ea8e0/245d99', 'ffe855/d98d1e', '4ee0cc/227d80'];
+    for (let s = 0; s < 4; s++) {
+      const sk = ink.box(lg, skiCols[s], -5.8 + s * 0.52, 2.1, fz + 1.5, 0.24, 2.65, 0.10, 0.75, ink.kind.enamel);
+      sk.rotation.x = -0.22;
+      sk.rotation.z = (s - 1.5) * 0.08;
+    }
+
+    addSnowRoof(lg, 1.2 + h, w, d, 5.4, '2f7a4d/194730', { dormer: true, dormerX: -5.2, dormerWall: 'f2e3cc/c2ad8e', chimneyX: -w * 0.34 });
+    addSnowRoof(lg, 1.2 + h + 0.01, w * 0.38, d * 0.5, 3.2, 'e03a3e/961b26', { chimneyX: 0 });
+    registerCollider(x, z, w + 1.0, d + 2.2, yaw);
+    placed.push({ x, z, r: 13.5 });
+  }
+
+  // 3. Festive Gingerbread Toy Workshop & Bakery (Candy-Cane Columns, Striped Awning & Gift Stacks!)
   function addToyWorkshop(parent, x, y, z, yaw) {
-    addGingerbreadChalet(parent, x, y, z, yaw, 18.5, 8.2, 11.5, 'd68c54/8c4f24', 'e03a3e/961b26');
+    addAlpineChalet(parent, x, y, z, yaw, 18.5, 8.2, 11.5, 'd68c54/8c4f24', 'e03a3e/961b26', '2f7a4d/194730', true);
     const sg = ink.group(parent, x, y, z);
     sg.rotation.y = yaw;
-    // Festive Toyshop marquee & giant stacked gift boxes on the snowy front porch!
-    ink.box(sg, 'ffe866/e08b26', 0, 9.8, 6.3, 11.0, 2.1, 0.55, 0.9, ink.kind.enamel);
-    ink.box(sg, 'e03a3e/961b26', 0, 9.8, 6.62, 9.6, 1.25, 0.14, 0.75, ink.kind.wax);
-    ink.box(sg, '348c52/1b5233', -5.4, 1.1, 6.8, 2.2, 2.2, 2.2, 0.85, ink.kind.wax);
-    ink.box(sg, 'ffe855/d98d1e', -5.4, 1.1, 6.8, 2.35, 0.36, 2.35, 0.7, ink.kind.enamel);
-    ink.box(sg, 'e03a3e/961b26', 5.2, 0.95, 6.9, 1.9, 1.9, 1.9, 0.85, ink.kind.wax);
-    ink.box(sg, 'f8fbff/c2d2e3', 5.2, 0.95, 6.9, 0.35, 2.02, 2.02, 0.7, ink.kind.porcelain);
+    const fz = 11.5 * 0.5;
+    // Striped red & cream festive toyshop awning across the storefront!
+    for (let s = 0; s < 8; s++) {
+      const ax = -7.0 + s * 2.0;
+      const aw = ink.box(sg, s % 2 === 0 ? 'e03a3e/961b26' : 'f8fbff/c2d2e3', ax, 4.6, fz + 1.15, 2.02, 0.18, 2.4, 0.75, ink.kind.wax);
+      aw.rotation.x = 0.30;
+    }
+    // Candy-cane striped corner porch pillars!
+    for (const px of [-7.8, 7.8]) {
+      for (let k = 0; k < 4; k++) {
+        ink.cyl(sg, k % 2 === 0 ? 'e03a3e/961b26' : 'f8fbff/c2d2e3', px, 1.5 + k * 0.92, fz + 2.1, 0.30, 0.30, 0.94, 8, 0.82, ink.kind.porcelain);
+      }
+    }
+    // Glowing Toyshop marquee & stacked gift boxes out front!
+    ink.box(sg, 'ffe866/e08b26', 0, 9.8, fz + 0.55, 11.4, 2.1, 0.55, 0.92, ink.kind.enamel);
+    ink.box(sg, 'e03a3e/961b26', 0, 9.8, fz + 0.88, 9.8, 1.25, 0.14, 0.78, ink.kind.wax);
+    ink.box(sg, '348c52/1b5233', -5.4, 1.25, fz + 1.4, 2.2, 2.2, 2.2, 0.85, ink.kind.wax);
+    ink.box(sg, 'ffe855/d98d1e', -5.4, 1.25, fz + 1.4, 2.35, 0.36, 2.35, 0.7, ink.kind.enamel);
+    ink.box(sg, 'e03a3e/961b26', 5.2, 1.1, fz + 1.5, 1.9, 1.9, 1.9, 0.85, ink.kind.wax);
+    ink.box(sg, 'f8fbff/c2d2e3', 5.2, 1.1, fz + 1.5, 0.35, 2.02, 2.02, 0.7, ink.kind.porcelain);
   }
 
-  // ---- 2. Place Toy Workshops, Snow Chalets, Giant Christmas Trees & Snowmen around the Circuit! ----
-  const N = track.samples.length;
-  const chaletWalls = ['d99b66/945b2e', 'f2e3cc/c2ad8e', 'e8c0a8/b37c62', 'd6e3eb/92a8ba', 'ebd3c8/b58d82'];
-  const chaletRoofs = ['df3b3f/941b26', '2f7a4d/194730', '4a6d8c/27415c', '8c4a62/542438'];
+  // 4. Snowy Alpine Clock-Tower Chapel / Town Hall (Soaring Snow-Dusted Steeple & Glowing Clockface!)
+  function addWinterBellTower(parent, x, y, z, yaw) {
+    const bg = ink.group(parent, x, y, z);
+    bg.rotation.y = yaw;
+    // Flanking cozy hall wing + tall square alpine clock tower
+    ink.box(bg, 'c7d1de/8493a8', 0, -0.5, 0, 14.4, 3.4, 10.6, 0.90, ink.kind.stone);
+    ink.box(bg, 'f5ebda/c7b79c', 2.0, 4.6, 0, 10.0, 6.8, 9.6, 0.94, ink.kind.porcelain);
+    addSnowRoof(bg, 8.0, 10.0, 9.6, 4.2, '4a6d8c/27415c', { chimneyX: 4.0 });
 
-  for (const ws of [{ u: 0.025, side: 1 }, { u: 0.345, side: 1 }, { u: 0.665, side: -1 }, { u: 0.865, side: 1 }]) {
+    // Tall corner bell/clock tower rising 17m into the snowy sky!
+    const tx = -4.2, tz = 1.6;
+    ink.box(bg, 'f5ebda/c7b79c', tx, 9.2, tz, 5.4, 16.4, 5.4, 0.96, ink.kind.porcelain);
+    for (const ry of [6.0, 11.5, 17.2]) {
+      ink.box(bg, 'c7d1de/8493a8', tx, ry, tz, 5.9, 0.45, 5.9, 0.84, ink.kind.stone);
+    }
+    // Glowing golden clockfaces on front & side of the steeple!
+    for (const [cx, cz, ry] of [[tx, tz + 2.82, 0], [tx - 2.82, tz, -pi / 2], [tx + 2.82, tz, pi / 2]]) {
+      const cf = ink.group(bg, cx, 14.4, cz);
+      cf.rotation.y = ry;
+      const dial = ink.cyl(cf, 'fff7d6/d9b366', 0, 0, 0, 1.55, 1.55, 0.22, 14, 0.85, ink.kind.enamel);
+      dial.rotation.x = pi / 2;
+      ink.box(cf, '33262b/1a1317', 0, 0.42, 0.14, 0.16, 0.95, 0.08, 0.65, ink.kind.ink);
+      ink.box(cf, '33262b/1a1317', 0.35, 0, 0.14, 0.75, 0.16, 0.08, 0.65, ink.kind.ink);
+    }
+    // Steep snow-dusted teal copper spire + glowing gold star finial!
+    const spire = ink.paint(new T.ConeGeometry(4.1, 8.2, 4), '458a82/225454', bg, 0.95, ink.kind.wax);
+    spire.position.set(tx, 21.5, tz);
+    spire.rotation.y = pi / 4;
+    const snowCap = ink.paint(new T.ConeGeometry(3.4, 5.6, 4), 'f7fbff/bfd0e6', bg, 0.72, ink.kind.porcelain);
+    snowCap.position.set(tx, 22.8, tz);
+    snowCap.rotation.y = pi / 4;
+    ink.oval(bg, 'ffe855/e08b26', tx, 26.1, tz, 0.75, 0.85, 0.35, 0.82, null, ink.kind.enamel, 8);
+
+    // Arched glowing stained-glass windows + festive doorway
+    addWinterWindow(bg, 2.2, 4.2, 4.8, 2.1, 2.8, 0, { shutter: 'e03a3e/961b26', warm: true, garland: true });
+    addWinterWindow(bg, 5.4, 4.2, 4.8, 1.7, 2.4, 0, { shutter: '2f7a4d/194730', warm: true });
+    ink.box(bg, '6e4122/3f2210', tx, 2.8, tz + 2.75, 2.2, 3.4, 0.25, 0.88, ink.kind.wood);
+    ink.paint(new T.TorusGeometry(0.55, 0.16, 6, 14), '2d7849/18472e', bg, 0.75, ink.kind.leaf).position.set(tx, 3.2, tz + 2.92);
+
+    registerCollider(x, z, 14.5, 11.2, yaw);
+    placed.push({ x, z, r: 10.5 });
+  }
+
+  // 5. Festive Hot-Cocoa & Holiday Market Kiosk (Tucked Between Larger Chalets!)
+  function addCocoaKiosk(parent, x, y, z, yaw) {
+    const kg = ink.group(parent, x, y, z);
+    kg.rotation.y = yaw;
+    const colA = rng() < 0.5 ? 'e03a3e/961b26' : '2f7a4d/194730';
+    ink.box(kg, '8c562e/543018', 0, 1.0, 0, 5.6, 2.4, 4.2, 0.90, ink.kind.wood);
+    ink.box(kg, 'f7fbff/bfd0e6', 0, 2.25, 2.15, 5.9, 0.24, 0.75, 0.72, ink.kind.porcelain);
+    for (const px of [-2.4, 2.4]) {
+      for (const pz of [-1.8, 1.8]) {
+        ink.cyl(kg, '6e4122/3f2210', px, 3.4, pz, 0.18, 0.20, 2.8, 6, 0.80, ink.kind.wood);
+      }
+    }
+    // Warm glowing interior counter backdrop + mugs
+    ink.box(kg, 'ffe880/d99626', 0, 3.3, -1.65, 4.8, 2.2, 0.25, 0.72, ink.kind.enamel);
+    ink.cyl(kg, 'e03a3e/961b26', -1.2, 2.55, 2.1, 0.24, 0.22, 0.45, 7, 0.72, ink.kind.wax);
+    ink.cyl(kg, '4ea8e0/245d99', 1.1, 2.55, 2.1, 0.24, 0.22, 0.45, 7, 0.72, ink.kind.wax);
+    // Striped festive chalet canopy roof with thick snow cap!
+    for (let s = 0; s < 5; s++) {
+      ink.box(kg, s % 2 === 0 ? colA : 'f8fbff/c2d2e3', -2.5 + s * 1.25, 4.95, 0, 1.28, 0.36, 5.4, 0.82, ink.kind.wax);
+    }
+    ink.box(kg, 'f7fbff/bfd0e6', 0, 5.35, 0, 6.6, 0.48, 5.6, 0.76, ink.kind.porcelain);
+    registerCollider(x, z, 6.0, 4.8, yaw);
+    placed.push({ x, z, r: 5.5 });
+  }
+
+  // ---- 2. Populate a Dense, Cozy Alpine Holiday Village around the Entire 6.2km Snow Circuit! ----
+  const N = track.samples.length;
+  const chaletWalls = ['d99b66/945b2e', 'f4e7d0/c2ad8e', 'ecc2a8/b37c62', 'd8e6f0/92a8ba', 'f0d6cc/b58d82', 'f7ecd6/c9b798', 'e3cca6/a8885e'];
+  const chaletRoofs = ['df3b3f/941b26', '2f7a4d/194730', '4a6d8c/27415c', '8c4a62/542438', 'b85d3b/78351e'];
+  const chaletShutters = ['2f7a4d/194730', 'e03a3e/961b26', '3c6e91/20425c', '8f4d62/572739'];
+
+  // Hero Frostpine Landmarks: Toy Workshops, Grand Ski Lodges & Alpine Clock-Tower Chapels!
+  const heroWinterStops = [
+    { u: 0.022, side: 1, kind: 'workshop' },
+    { u: 0.065, side: -1, kind: 'bell' },
+    { u: 0.145, side: 1, kind: 'lodge' },
+    { u: 0.240, side: -1, kind: 'workshop' },
+    { u: 0.335, side: 1, kind: 'bell' },
+    { u: 0.435, side: -1, kind: 'lodge' },
+    { u: 0.540, side: 1, kind: 'workshop' },
+    { u: 0.640, side: -1, kind: 'bell' },
+    { u: 0.765, side: 1, kind: 'lodge' },
+    { u: 0.860, side: -1, kind: 'workshop' },
+    { u: 0.945, side: 1, kind: 'bell' },
+  ];
+  for (const ws of heroWinterStops) {
     const s = track.samples[Math.floor(ws.u * N) % N];
-    const p = s.pos.clone().addScaledVector(s.right, ws.side * 31.5);
+    if (s.isBridge) continue;
+    const p = s.pos.clone().addScaledVector(s.right, ws.side * 32.0);
     const yaw = Math.atan2(-s.right.x * ws.side, -s.right.z * ws.side);
     const y = track.groundHeightAt(p.x, p.z) - 0.15;
-    if (isFootprintClear(p.x, p.z, 19, 13, yaw)) {
-      addToyWorkshop(getChunk(p.x, p.z), p.x, y, p.z, yaw);
+    if (!overlaps(p.x, p.z, 11) && isFootprintClear(p.x, p.z, 21, 14, yaw)) {
+      const ch = getChunk(p.x, p.z);
+      if (ws.kind === 'workshop') addToyWorkshop(ch, p.x, y, p.z, yaw);
+      else if (ws.kind === 'lodge') addSkiLodge(ch, p.x, y, p.z, yaw);
+      else addWinterBellTower(ch, p.x, y, p.z, yaw);
     }
   }
 
-  for (let i = 14; i < N - 14; i += 13) {
+  // Dense, Lively Street-Front Alpine Village Houses (every ~22m on BOTH sides of the snowy boulevard!)
+  for (let i = 8; i < N - 8; i += 5) {
     const s = track.samples[i];
     if (s.isBridge) continue;
     for (const side of [-1, 1]) {
-      if (rng() < 0.22) continue;
-      const dist = 28.5 + rng() * 11;
+      if (rng() < 0.08) continue;
+      const dist = 27.5 + rng() * 9.0;
       const p = s.pos.clone().addScaledVector(s.right, side * dist);
-      const yaw = Math.atan2(-s.right.x * side, -s.right.z * side) + (rng() - 0.5) * 0.25;
+      const yaw = Math.atan2(-s.right.x * side, -s.right.z * side) + (rng() - 0.5) * 0.22;
       const y = track.groundHeightAt(p.x, p.z) - 0.15;
       const ch = getChunk(p.x, p.z);
       const roll = rng();
 
-      if (roll < 0.52) {
-        const w = 9 + rng() * 6, h = 5.4 + rng() * 3.8, d = 8 + rng() * 4;
-        if (!overlaps(p.x, p.z, Math.hypot(w, d) * 0.5 + 2.5) && isFootprintClear(p.x, p.z, w, d, yaw)) {
-          addGingerbreadChalet(
+      if (roll < 0.64) {
+        // Cozy Alpine Chalets & Snow Cottages (tall 2-story chalets mixed with snug cottages!)
+        const tall = rng() < 0.58;
+        const w = tall ? 10.5 + rng() * 5.2 : 7.8 + rng() * 3.4;
+        const h = tall ? 6.8 + rng() * 3.2 : 4.5 + rng() * 1.6;
+        const d = tall ? 8.8 + rng() * 3.4 : 7.2 + rng() * 2.4;
+        if (!overlaps(p.x, p.z, Math.hypot(w, d) * 0.5 + 1.6) && isFootprintClear(p.x, p.z, w, d, yaw)) {
+          addAlpineChalet(
             ch, p.x, y, p.z, yaw, w, h, d,
             chaletWalls[Math.floor(rng() * chaletWalls.length)],
-            chaletRoofs[Math.floor(rng() * chaletRoofs.length)]
+            chaletRoofs[Math.floor(rng() * chaletRoofs.length)],
+            chaletShutters[Math.floor(rng() * chaletShutters.length)]
           );
         }
-      } else if (roll < 0.84) {
-        if (!overlaps(p.x, p.z, 5.5) && isFootprintClear(p.x, p.z, 5, 5, yaw)) {
-          addChristmasTree(ch, p.x, y, p.z, 0.95 + rng() * 0.55, rng() < 0.72);
+      } else if (roll < 0.78) {
+        // Charming Hot-Cocoa Market Kiosk right near the snowy sidewalk!
+        if (!overlaps(p.x, p.z, 5.2) && isFootprintClear(p.x, p.z, 6.5, 5.2, yaw)) {
+          addCocoaKiosk(ch, p.x, y, p.z, yaw);
+        }
+      } else if (roll < 0.91) {
+        if (!overlaps(p.x, p.z, 4.8) && isFootprintClear(p.x, p.z, 5, 5, yaw)) {
+          addChristmasTree(ch, p.x, y, p.z, 0.95 + rng() * 0.55, rng() < 0.78);
           registerCollider(p.x, p.z, 3.2, 3.2, yaw);
-          placed.push({ x: p.x, z: p.z, r: 5.5 });
+          placed.push({ x: p.x, z: p.z, r: 4.8 });
         }
       } else {
-        if (!overlaps(p.x, p.z, 4.5) && isFootprintClear(p.x, p.z, 3, 3, yaw)) {
+        if (!overlaps(p.x, p.z, 4.2) && isFootprintClear(p.x, p.z, 3, 3, yaw)) {
           addSnowman(ch, p.x, y, p.z, yaw, 1.05 + rng() * 0.35);
-          placed.push({ x: p.x, z: p.z, r: 4.5 });
+          placed.push({ x: p.x, z: p.z, r: 4.2 });
         }
       }
     }
   }
 
-  // Evergreen Snow Forests & Holiday Trees filling the open wintry background hills (4x World Scale!)
-  for (let k = 0; k < 130; k++) {
+  // Second-Row & Hillside Frostpine Village Neighborhoods (185 cozy snow-roofed chalets filling the snowy meadows!)
+  for (let k = 0; k < 240; k++) {
     const a = rng() * tau;
-    const rad = 120 + rng() * 840;
+    const rad = 110 + rng() * 820;
+    const px = cos(a) * rad, pz = sin(a) * rad;
+    if (isInFrozenLake(px, pz, 16)) continue;
+    const q = track.sampleClosest(v(px, 0, pz));
+    if (q.absLateral < 42) continue;
+    if (overlaps(px, pz, 13)) continue;
+    const ch = getChunk(px, pz);
+    const py = track.groundHeightAt(px, pz) - 0.25;
+    const yaw = Math.atan2(q.center.x - px, q.center.z - pz) + (rng() - 0.5) * 0.7;
+
+    if (k < 170) {
+      if (k % 17 === 0) {
+        addWinterBellTower(ch, px, py, pz, yaw);
+      } else if (k % 11 === 0) {
+        addSkiLodge(ch, px, py, pz, yaw);
+      } else {
+        const w = 9.0 + rng() * 6.5, h = 5.4 + rng() * 4.4, d = 8.0 + rng() * 4.2;
+        addAlpineChalet(
+          ch, px, py, pz, yaw, w, h, d,
+          chaletWalls[Math.floor(rng() * chaletWalls.length)],
+          chaletRoofs[Math.floor(rng() * chaletRoofs.length)],
+          chaletShutters[Math.floor(rng() * chaletShutters.length)],
+          false
+        );
+        placed.push({ x: px, z: pz, r: Math.hypot(w, d) * 0.5 + 3.0 });
+      }
+    } else {
+      addChristmasTree(ch, px, py, pz, 1.2 + rng() * 0.85, k % 2 === 0);
+      placed.push({ x: px, z: pz, r: 8.5 });
+    }
+  }
+
+  // Evergreen Snow Forests & Holiday Trees framing the outer snowy hillsides!
+  for (let k = 0; k < 140; k++) {
+    const a = rng() * tau;
+    const rad = 160 + rng() * 820;
     const px = cos(a) * rad, pz = sin(a) * rad;
     if (isInFrozenLake(px, pz, 14)) continue;
-    if (track.sampleClosest(v(px, 0, pz)).absLateral < 44) continue;
-    if (overlaps(px, pz, 12)) continue;
+    if (track.sampleClosest(v(px, 0, pz)).absLateral < 46) continue;
+    if (overlaps(px, pz, 10)) continue;
     const ch = getChunk(px, pz);
     addChristmasTree(ch, px, track.groundHeightAt(px, pz) - 0.2, pz, 1.2 + rng() * 0.75, k % 3 === 0);
-    placed.push({ x: px, z: pz, r: 10 });
+    placed.push({ x: px, z: pz, r: 9 });
   }
 
   // Warm Holiday Streetlamps with red bows along the snowy sidewalks!
