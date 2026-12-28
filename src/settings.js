@@ -4,6 +4,8 @@ const STORAGE_KEY = 'crayon_rally_settings_v3';
 export const DEFAULT_SETTINGS = {
   steerSensitivity: 1.0,    // 0.45 .. 1.80
   gamepadDeadzone: 0.14,    // 0.04 .. 0.30
+  mobileControlMode: null,  // null (ask on mobile) | 'gyro' | 'buttons'
+  gyroSensitivity: 1.0,     // 0.50 .. 1.80
   driftStyle: 'standard',   // 'smooth' | 'standard' | 'snappy'
   cameraShake: true,
   paperQuality: 'crisp',    // 'fast' (0.72) | 'crisp' (1.0) | 'ultra' (1.25)

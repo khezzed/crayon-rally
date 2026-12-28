@@ -22,13 +22,23 @@ export function createUiController({
   onReturnTitle,
   onResetCar,
   onSettingsChanged,
+  onEnableGyro,
 }) {
   const titleOverlay = document.getElementById('title-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
   const settingsOverlay = document.getElementById('settings-overlay');
   const finishOverlay = document.getElementById('finish-overlay');
+  const mobileCtrlOverlay = document.getElementById('mobile-ctrl-overlay');
+  const gyroStatusEl = document.getElementById('gyro-status');
   const topToolbar = document.getElementById('top-toolbar');
   const touchControls = document.getElementById('touch-controls');
+  const tLeftBtn = document.getElementById('t-left');
+  const tRightBtn = document.getElementById('t-right');
+  const tGyroDriftBtn = document.getElementById('t-gyro-drift');
+  const tGyroBrakeBtn = document.getElementById('t-gyro-brake');
+  const tDriftBtn = document.getElementById('t-drift');
+  const tBrakeBtn = document.getElementById('t-brake');
+  const gyroHudPill = document.getElementById('gyro-hud-pill');
   const controlsLegend = document.getElementById('controls-legend');
   const inputBadge = document.getElementById('input-badge');
   const camBtn = document.getElementById('btn-cam');
@@ -38,10 +48,39 @@ export function createUiController({
   const resetBtn = document.getElementById('btn-reset');
   const menuBtn = document.getElementById('btn-menu');
 
-  const isCoarseTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  let inputMode = isCoarseTouch && ('ontouchstart' in window || navigator.maxTouchPoints > 0) ? 'touch' : 'keyboard';
+  const urlMobile = new URLSearchParams(window.location.search).get('mobile');
+  const isCoarseTouch =
+    Boolean(urlMobile) ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  let inputMode =
+    urlMobile || (isCoarseTouch && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) ? 'touch' : 'keyboard';
   let padType = 'xbox';
   let settingsReturnTo = 'title';
+  let pendingMobileStart = null; // null | false (race) | true (freeDrive)
+
+  function syncTouchLayout() {
+    const isGyro = settings.mobileControlMode === 'gyro';
+    tLeftBtn?.classList.toggle('hidden', isGyro);
+    tRightBtn?.classList.toggle('hidden', isGyro);
+    tDriftBtn?.classList.toggle('hidden', isGyro);
+    tBrakeBtn?.classList.toggle('hidden', isGyro);
+    tGyroDriftBtn?.classList.toggle('hidden', !isGyro);
+    tGyroBrakeBtn?.classList.toggle('hidden', !isGyro);
+    gyroHudPill?.classList.toggle('hidden', !isGyro);
+  }
+
+  function showMobilePicker(afterStartFreeDrive = null) {
+    pendingMobileStart = afterStartFreeDrive;
+    if (gyroStatusEl) gyroStatusEl.textContent = '';
+    mobileCtrlOverlay?.classList.remove('hidden');
+    refreshInputUI();
+  }
+
+  function hideMobilePicker() {
+    mobileCtrlOverlay?.classList.add('hidden');
+    refreshInputUI();
+  }
 
   function getPrompts() {
     if (inputMode === 'touch') {
@@ -69,15 +108,23 @@ export function createUiController({
     resetBtn.textContent = `Reset${tag(p.reset)}`;
     menuBtn.textContent = `Pause${tag(p.pause)}`;
 
+    const pickerOpen = mobileCtrlOverlay && !mobileCtrlOverlay.classList.contains('hidden');
     touchControls.classList.toggle(
       'hidden',
-      inputMode !== 'touch' || mode === 'title' || mode === 'paused' || mode === 'finished' || !settingsOverlay.classList.contains('hidden')
+      inputMode !== 'touch' || mode === 'title' || mode === 'paused' || mode === 'finished' || !settingsOverlay.classList.contains('hidden') || pickerOpen
     );
+    syncTouchLayout();
 
     if (inputMode === 'touch') {
       controlsLegend.style.display = 'none';
-      inputBadge.textContent = 'Touch Controls Ready';
+      inputBadge.textContent =
+        settings.mobileControlMode === 'gyro'
+          ? '📱 Gyroscope Tilt Steering · Tap to switch'
+          : settings.mobileControlMode === 'buttons'
+          ? '🎮 On-Screen Controls · Tap to switch'
+          : '📱 Mobile Touch · Tap to choose steering';
       inputBadge.style.display = 'inline-block';
+      inputBadge.style.cursor = 'pointer';
     } else if (inputMode === 'gamepad') {
       controlsLegend.style.display = 'grid';
       inputBadge.textContent = padType === 'playstation' ? 'PlayStation Controller Detected' : 'Controller Detected';
@@ -166,6 +213,9 @@ export function createUiController({
     setTxt('val-sens', `${Number(settings.steerSensitivity).toFixed(2)}×`);
     setVal('set-deadzone', settings.gamepadDeadzone);
     setTxt('val-deadzone', `${Math.round(settings.gamepadDeadzone * 100)}%`);
+    setVal('set-mobile-ctrl', settings.mobileControlMode || 'buttons');
+    setVal('set-gyro-sens', settings.gyroSensitivity ?? 1.0);
+    setTxt('val-gyro-sens', `${Number(settings.gyroSensitivity ?? 1.0).toFixed(2)}×`);
     setVal('set-drift', settings.driftStyle);
     setChk('set-shake', settings.cameraShake);
 
@@ -308,8 +358,44 @@ export function createUiController({
     });
   };
 
-  wireBtn('btn-start-race', () => onStartSession(false));
-  wireBtn('btn-free-drive', () => onStartSession(true));
+  const requestStartSession = isFree => {
+    if (inputMode === 'touch' && !settings.mobileControlMode) {
+      showMobilePicker(isFree);
+      return;
+    }
+    onStartSession(isFree);
+  };
+
+  wireBtn('btn-start-race', () => requestStartSession(false));
+  wireBtn('btn-free-drive', () => requestStartSession(true));
+
+  wireBtn('btn-pick-gyro', async () => {
+    if (gyroStatusEl) gyroStatusEl.textContent = 'Activating gyroscope...';
+    const res = onEnableGyro ? await onEnableGyro() : { ok: true };
+    if (!res.ok) {
+      if (gyroStatusEl) gyroStatusEl.textContent = res.reason || 'Gyroscope unavailable — tap On-Screen Controls instead.';
+      return;
+    }
+    settings.mobileControlMode = 'gyro';
+    applyAllSettings();
+    hideMobilePicker();
+    if (pendingMobileStart !== null) {
+      const target = pendingMobileStart;
+      pendingMobileStart = null;
+      onStartSession(target);
+    }
+  });
+
+  wireBtn('btn-pick-buttons', () => {
+    settings.mobileControlMode = 'buttons';
+    applyAllSettings();
+    hideMobilePicker();
+    if (pendingMobileStart !== null) {
+      const target = pendingMobileStart;
+      pendingMobileStart = null;
+      onStartSession(target);
+    }
+  });
   wireBtn('btn-title-settings', () => openSettings('title'));
   wireBtn('btn-resume', onTogglePause);
   wireBtn('btn-pause-settings', () => openSettings('paused'));
@@ -345,6 +431,22 @@ export function createUiController({
 
   bindRange('set-sens', 'steerSensitivity');
   bindRange('set-deadzone', 'gamepadDeadzone');
+  bindRange('set-gyro-sens', 'gyroSensitivity');
+  document.getElementById('set-mobile-ctrl')?.addEventListener('change', async e => {
+    const val = e.target.value;
+    if (val === 'gyro' && onEnableGyro) {
+      const res = await onEnableGyro();
+      if (!res.ok) {
+        e.target.value = 'buttons';
+        settings.mobileControlMode = 'buttons';
+        applyAllSettings();
+        return;
+      }
+    }
+    settings.mobileControlMode = val;
+    applyAllSettings();
+    refreshInputUI();
+  });
   bindSelect('set-drift', 'driftStyle');
   bindCheck('set-shake', 'cameraShake');
   bindSelect('set-quality', 'paperQuality');
@@ -382,8 +484,18 @@ export function createUiController({
   wireBtn('btn-reset', onResetCar);
   wireBtn('btn-menu', onTogglePause);
 
+  inputBadge?.addEventListener('click', () => {
+    if (inputMode === 'touch') showMobilePicker(null);
+  });
+
   updateCarStatsUI(0);
   updateRecordsStrip();
+
+  // Greet mobile/touch browser players whenever they enter the game with the Gyroscope vs. On-Screen Controls chooser!
+  // (Also ensures iOS 13+ Safari receives a fresh user tap gesture for DeviceOrientationEvent.requestPermission each session.)
+  if (urlMobile === 'picker' || inputMode === 'touch') {
+    showMobilePicker(null);
+  }
 
   return {
     getPrompts,
@@ -392,6 +504,8 @@ export function createUiController({
     applyAllSettings,
     openSettings,
     closeSettings,
+    showMobilePicker,
+    hideMobilePicker,
     isSettingsOpen: () => !settingsOverlay.classList.contains('hidden'),
     showTitle,
     showSessionUI,

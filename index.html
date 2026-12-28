@@ -410,6 +410,117 @@
     }
     .t-btn.accent { background: rgba(223, 83, 60, 0.9); color: #fbf5e7; }
     .t-btn.teal { background: rgba(77, 179, 163, 0.9); color: #fbf5e7; }
+    .t-btn.gold { background: rgba(235, 181, 67, 0.92); color: #3a2b2e; }
+    .t-btn.hidden { display: none; }
+    @media (max-height: 520px) {
+      .touch-cluster { bottom: 18px; gap: 7px; }
+      .t-btn { width: 50px; height: 50px; font-size: 12px; }
+      #gyro-hud-pill { bottom: 14px; }
+    }
+    @media (max-width: 520px) {
+      .touch-cluster { bottom: 152px; gap: 6px; }
+      .touch-left { left: 10px; }
+      .touch-right { right: 10px; }
+      .t-btn { width: 50px; height: 50px; font-size: 12px; border-radius: 12px; }
+    }
+
+    /* Live Gyroscope Tilt Steering Indicator Bar (shown only in Gyro mobile mode) */
+    #gyro-hud-pill {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(246, 238, 219, 0.9);
+      border: 2px solid #423134;
+      border-radius: 999px;
+      padding: 4px 10px;
+      pointer-events: auto;
+      box-shadow: 2px 2px 0 rgba(66, 49, 52, 0.3);
+    }
+    #gyro-hud-pill.hidden { display: none; }
+    .gyro-track {
+      position: relative;
+      width: 92px;
+      height: 10px;
+      background: rgba(66, 49, 52, 0.14);
+      border: 1.5px solid #423134;
+      border-radius: 999px;
+    }
+    #gyro-dot {
+      position: absolute;
+      top: -2px;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      margin-left: -6px;
+      border-radius: 50%;
+      background: #df533c;
+      border: 1.5px solid #423134;
+    }
+    #btn-gyro-center {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 700;
+      background: #fbf5e7;
+      border: 1.5px solid #423134;
+      border-radius: 999px;
+      padding: 2px 7px;
+      color: #3a2b2e;
+      cursor: pointer;
+    }
+
+    /* Mobile Entry Control Choice Modal */
+    .mobile-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 12px 0 8px;
+    }
+    .choice-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 10px;
+      background: #fbf5e7;
+      border: 2.5px solid #423134;
+      border-radius: 14px;
+      box-shadow: 3px 4px 0 #423134;
+      cursor: pointer;
+      font-family: var(--font-display);
+      color: #3a2b2e;
+      text-align: center;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .choice-card:hover, .choice-card:active {
+      background: #f0dfbd;
+      transform: translate(-1px, -1px);
+    }
+    .choice-icon {
+      font-size: 30px;
+      line-height: 1;
+    }
+    .choice-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #df533c;
+    }
+    .choice-desc {
+      font-family: var(--font-hand);
+      font-size: 13px;
+      line-height: 1.25;
+      color: #5b474b;
+    }
+    #gyro-status {
+      font-family: var(--font-hand);
+      font-size: 13px;
+      color: #b52b2b;
+      min-height: 18px;
+      margin-top: 4px;
+    }
     #input-badge {
       display: none;
       margin-bottom: 7px;
@@ -521,12 +632,40 @@
     <div class="touch-cluster touch-left">
       <button id="t-left" class="t-btn">◀</button>
       <button id="t-right" class="t-btn">▶</button>
+      <button id="t-gyro-drift" class="t-btn gold hidden">DRIFT</button>
+      <button id="t-gyro-brake" class="t-btn hidden">BRK</button>
+    </div>
+    <div id="gyro-hud-pill" class="hidden">
+      <span style="font-family:var(--font-display);font-size:10px;font-weight:700;">TILT</span>
+      <div class="gyro-track"><div id="gyro-dot"></div></div>
+      <button id="btn-gyro-center" type="button">Center</button>
     </div>
     <div class="touch-cluster touch-right">
       <button id="t-fire" class="t-btn teal">ITEM</button>
-      <button id="t-drift" class="t-btn">DRIFT</button>
+      <button id="t-drift" class="t-btn gold">DRIFT</button>
       <button id="t-brake" class="t-btn">BRK</button>
       <button id="t-gas" class="t-btn accent">GAS</button>
+    </div>
+  </div>
+
+  <div id="mobile-ctrl-overlay" class="overlay hidden" style="z-index:20;background:rgba(46,34,37,0.44);backdrop-filter:blur(3px);">
+    <div class="sketch-card" style="width:min(460px, 92vw);">
+      <div class="badge">Mobile Controls</div>
+      <h1 style="font-size:clamp(24px, 5vw, 32px);">CHOOSE STEERING</h1>
+      <p class="subtitle">Pick how you want to drive Crayon Rally on mobile (you can switch anytime in Settings).</p>
+      <div class="mobile-choice-grid">
+        <button id="btn-pick-gyro" class="choice-card" type="button">
+          <span class="choice-icon">📱</span>
+          <span class="choice-title">Gyroscope (Tilt)</span>
+          <span class="choice-desc">Tilt your phone left &amp; right to steer with clean thumb pedals</span>
+        </button>
+        <button id="btn-pick-buttons" class="choice-card" type="button">
+          <span class="choice-icon">🎮</span>
+          <span class="choice-title">On-Screen Controls</span>
+          <span class="choice-desc">Classic ◀ ▶ steering buttons with Drift, Item, Brake &amp; Gas</span>
+        </button>
+      </div>
+      <div id="gyro-status"></div>
     </div>
   </div>
 
@@ -618,6 +757,22 @@
           <div class="set-ctrl">
             <input id="set-deadzone" type="range" min="0.04" max="0.30" step="0.01" value="0.14" />
             <span id="val-deadzone" class="set-val">14%</span>
+          </div>
+        </div>
+        <div class="set-row">
+          <label for="set-mobile-ctrl">Mobile Steering Mode</label>
+          <div class="set-ctrl">
+            <select id="set-mobile-ctrl">
+              <option value="buttons">On-Screen Buttons</option>
+              <option value="gyro">Gyroscope (Tilt)</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-row">
+          <label for="set-gyro-sens">Gyro Tilt Sensitivity</label>
+          <div class="set-ctrl">
+            <input id="set-gyro-sens" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+            <span id="val-gyro-sens" class="set-val">1.00×</span>
           </div>
         </div>
         <div class="set-row">
@@ -742,6 +897,6 @@
 
   <div id="error-box" class="hidden"></div>
 
-  <script type="module" src="./src/main.js?v=5"></script>
+  <script type="module" src="./src/main.js?v=9"></script>
 </body>
 </html>

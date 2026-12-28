@@ -1132,8 +1132,23 @@ export function buildCity(ink, track) {
           const by = track.groundHeightAt(bp.x, bp.z, i);
           const barG = ink.group(chunk, bp.x, by, bp.z);
           barG.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
-          // Paved cobblestone cross-street plaza apron breaking up bare beige ground between lots!
-          ink.box(barG, 'ccc2ad/988d78', side * 2.5, 0.08, 0, 12.5, 0.16, 10.5, 0.42, ink.kind.stone);
+          // Varied realistic side-lot fills: white stone plaza apron, lush green grass garden parklet, or warm gravel courtyard!
+          const lotStyle = (i / 12 + (side > 0 ? 1 : 0)) % 3;
+          if (lotStyle === 0) {
+            // Crisp white/ivory paved stone courtyard with low curbing
+            ink.box(barG, 'ede6d6/bdb39e', side * 2.5, 0.08, 0, 13.5, 0.16, 11.2, 0.44, ink.kind.stone);
+          } else if (lotStyle === 1) {
+            // Lush green bordered grass parklet with shade tree & shrubs!
+            ink.box(barG, '8bb869/4f7d41', side * 2.8, 0.10, 0, 14.0, 0.20, 11.8, 0.48, ink.kind.earth);
+            ink.cyl(barG, '8e5d38/59341d', side * 5.8, 1.8, -3.2, 0.22, 0.34, 3.4, 6, 0.75, ink.kind.bark);
+            ink.oval(barG, pick(['6da86f/3b6e49', '88b86d/4d7d43', 'd9a94e/9e6a23']), side * 5.8, 4.3, -3.2, 2.2, 2.4, 2.2, 0.85, null, ink.kind.wax, 10);
+            ink.oval(barG, '6aa167/3a6b42', side * 4.5, 0.9, 3.4, 1.6, 1.1, 1.6, 0.78, null, ink.kind.wax, 8);
+          } else {
+            // Warm terracotta cobble/gravel court + cypress trees!
+            ink.box(barG, 'd8be96/a38357', side * 2.5, 0.08, 0, 13.5, 0.16, 11.2, 0.44, ink.kind.earth);
+            ink.oval(barG, '4e825a/2a543c', side * 6.0, 3.1, 3.5, 1.0, 3.2, 1.0, 0.82, null, ink.kind.wax, 8);
+            ink.oval(barG, '5a8c67/2f5c43', side * 6.0, 2.7, -3.5, 0.9, 2.6, 0.9, 0.82, null, ink.kind.wax, 8);
+          }
           // Wooden sawhorse legs + red/cream striped barrier plank
           ink.box(barG, '9e6638/613a1d', 0, 0.65, -2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);
           ink.box(barG, '9e6638/613a1d', 0, 0.65, 2.2, 0.55, 1.3, 0.24, 0.75, ink.kind.wood);

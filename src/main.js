@@ -130,6 +130,8 @@ async function boot() {
       horizonGlow: currentWeather.horizonGlow,
       sunGlow: currentWeather.sunGlow,
       sunDisc: currentWeather.sunDisc,
+      cloudLit: currentWeather.cloudLit,
+      cloudShade: currentWeather.cloudShade,
       worldTint: currentWeather.worldTint,
       shadowTint: currentWeather.shadowTint,
       haze: currentWeather.haze,
@@ -137,6 +139,7 @@ async function boot() {
       wetness: currentWeather.wetness,
       celestialMode: currentWeather.celestialMode,
       sunRadius: currentWeather.sunRadius,
+      godRayStrength: currentWeather.godRayStrength,
       sun: currentWeather.sun,
     });
     track.setAtmosphere(currentWeather);
@@ -308,6 +311,77 @@ async function boot() {
     ui.showTitle();
   }
 
+  // ---- Mobile Gyroscope Tilt-to-Steer Controller (Portrait + Landscape + iOS 13+ Permission!) ----
+  const gyro = { active: false, rawTilt: 0, centerTilt: 0, steer: 0, listening: false };
+  const gyroDotEl = document.getElementById('gyro-dot');
+
+  function handleDeviceOrientation(e) {
+    if (e.gamma === null && e.beta === null) return;
+    const angle =
+      (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number'
+        ? window.screen.orientation.angle
+        : typeof window.orientation === 'number'
+        ? window.orientation
+        : 0);
+    let tilt = 0;
+    if (angle === 90) tilt = e.beta || 0;
+    else if (angle === -90 || angle === 270) tilt = -(e.beta || 0);
+    else if (angle === 180) tilt = -(e.gamma || 0);
+    else tilt = e.gamma || 0;
+
+    gyro.rawTilt = tilt;
+    const delta = tilt - gyro.centerTilt;
+    const deadzone = 2.4;
+    if (Math.abs(delta) < deadzone) {
+      gyro.steer = 0;
+    } else {
+      const sens = clamp(settings.gyroSensitivity ?? 1.0, 0.5, 1.8);
+      const maxDeg = 26 / sens;
+      const eff = Math.sign(delta) * (Math.abs(delta) - deadzone);
+      gyro.steer = clamp(eff / Math.max(8, maxDeg), -1, 1);
+    }
+    if (gyroDotEl) {
+      gyroDotEl.style.left = `${(50 + gyro.steer * 44).toFixed(1)}%`;
+    }
+  }
+
+  function recenterGyro() {
+    gyro.centerTilt = gyro.rawTilt;
+    gyro.steer = 0;
+    if (gyroDotEl) gyroDotEl.style.left = '50%';
+  }
+
+  async function enableGyro() {
+    if (typeof window.DeviceOrientationEvent === 'undefined') {
+      return { ok: false, reason: 'No gyroscope sensor detected on this device.' };
+    }
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const perm = await window.DeviceOrientationEvent.requestPermission();
+        if (perm !== 'granted') {
+          return { ok: false, reason: 'Motion sensor permission was declined.' };
+        }
+      } catch {
+        return { ok: false, reason: 'Could not request gyroscope permission.' };
+      }
+    }
+    if (!gyro.listening) {
+      window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+      gyro.listening = true;
+    }
+    gyro.active = true;
+    recenterGyro();
+    return { ok: true };
+  }
+
+  document.getElementById('btn-gyro-center')?.addEventListener('click', e => {
+    e.preventDefault();
+    recenterGyro();
+  });
+  if (settings.mobileControlMode === 'gyro' && typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
+    enableGyro();
+  }
+
   const ui = createUiController({
     ink,
     audio,
@@ -330,6 +404,7 @@ async function boot() {
       if (mode === 'racing' && player) resetCarToTrack(player, track);
     },
     onSettingsChanged: () => {},
+    onEnableGyro: enableGyro,
   });
 
   // ---- Unified Keyboard + Touch + Native Gamepad Input (with Backward Aiming!) ----
@@ -351,13 +426,23 @@ async function boot() {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
     if (pads.length === 0) ui.setInputMode(ui.isCoarseTouch ? 'touch' : 'keyboard');
   });
-  window.addEventListener('touchstart', () => ui.setInputMode('touch'), { passive: true });
+  window.addEventListener('touchstart', () => {
+    const wasTouch = ui.inputMode === 'touch';
+    ui.setInputMode('touch');
+    if (!wasTouch && mode === 'title' && !settings.mobileControlMode) {
+      ui.showMobilePicker(null);
+    }
+  }, { passive: true });
 
   function pollInput() {
     let throttle = keys.up || touch.up ? 1 : 0;
     let brake = keys.down || touch.down ? 1 : 0;
     let steer = ((keys.right || touch.right) ? 1 : 0) - ((keys.left || touch.left) ? 1 : 0);
     let drift = keys.drift || touch.drift;
+
+    if (ui.inputMode === 'touch' && settings.mobileControlMode === 'gyro' && gyro.active) {
+      if (Math.abs(gyro.steer) > Math.abs(steer)) steer = gyro.steer;
+    }
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -481,6 +566,8 @@ async function boot() {
   bindTouchHold('t-gas', 'up');
   bindTouchHold('t-brake', 'down');
   bindTouchHold('t-drift', 'drift');
+  bindTouchHold('t-gyro-drift', 'drift');
+  bindTouchHold('t-gyro-brake', 'down');
   document.getElementById('t-fire')?.addEventListener('touchstart', e => {
     e.preventDefault();
     ui.setInputMode('touch');
@@ -857,6 +944,7 @@ async function boot() {
     setWeather: idx => applyWeather(idx),
     setCar: idx => { selectedCarIdx = idx; ui.updateCarStatsUI(idx); rebuildGrid(); },
     setInputMode: (m, id) => ui.setInputMode(m, id),
+    showMobilePicker: () => ui.showMobilePicker(null),
     giveItem: itemId => {
       if (player) {
         player.rouletteTimer = 0;

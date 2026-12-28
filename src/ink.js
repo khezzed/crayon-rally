@@ -102,6 +102,8 @@ export async function createInkEngine(canvas) {
     horizonTint: { value: v(...rgb('f7e8cc')) },
     sunGlowTint: { value: v(...rgb('fff0b8')) },
     sunDiscTint: { value: v(...rgb('fff6cf')) },
+    cloudLitTint: { value: v(...rgb('fffaf0')) },
+    cloudShadeTint: { value: v(...rgb('8da8c9')) },
     worldTint: { value: v(...rgb('fffaf0')) },
     shadowTint: { value: v(...rgb('95a0b8')) },
     camRight: { value: v(1, 0, 0) },
@@ -111,6 +113,7 @@ export async function createInkEngine(canvas) {
     presence: { value: 0.70 },
     celestialMode: { value: 1.0 },
     sunRadius: { value: 0.048 },
+    godRayStrength: { value: 0.25 },
     inkScale: { value: 1.0 },
     waxField: { value: waxTexture(512) },
     base: { value: null },
@@ -219,6 +222,8 @@ export async function createInkEngine(canvas) {
     horizonGlow = 'f7e8cc',
     sunGlow = 'fff0b8',
     sunDisc = 'fff6cf',
+    cloudLit = 'fffaf0',
+    cloudShade = '8da8c9',
     worldTint = 'fffaf0',
     shadowTint = '95a0b8',
     haze = 0.70,
@@ -226,7 +231,8 @@ export async function createInkEngine(canvas) {
     wetness = 0.0,
     celestialMode = 1,
     sunRadius = 0.048,
-    sun = v(-0.48, 0.76, 0.44),
+    godRayStrength = 0.24,
+    sun = v(-0.42, 0.44, -0.79),
   } = {}) {
     postUniforms.paperTint.value.fromArray(rgb(paper));
     postUniforms.penTint.value.fromArray(rgb(pen));
@@ -235,11 +241,14 @@ export async function createInkEngine(canvas) {
     postUniforms.horizonTint.value.fromArray(rgb(horizonGlow));
     postUniforms.sunGlowTint.value.fromArray(rgb(sunGlow));
     postUniforms.sunDiscTint.value.fromArray(rgb(sunDisc));
+    postUniforms.cloudLitTint.value.fromArray(rgb(cloudLit));
+    postUniforms.cloudShadeTint.value.fromArray(rgb(cloudShade));
     postUniforms.worldTint.value.fromArray(rgb(worldTint));
     postUniforms.shadowTint.value.fromArray(rgb(shadowTint));
     postUniforms.presence.value = haze;
     postUniforms.celestialMode.value = celestialMode;
     postUniforms.sunRadius.value = sunRadius;
+    postUniforms.godRayStrength.value = godRayStrength;
     uni.nightGlow.value = nightGlow;
     uni.wetness.value = wetness;
     uni.lightDir.value.copy(sun).normalize();
@@ -371,6 +380,40 @@ export async function createInkEngine(canvas) {
     geo.setAttribute('tone', new T.InterleavedBufferAttribute(inter, 3, 3));
     geo.setAttribute('info', new T.InterleavedBufferAttribute(inter, 4, 6));
 
+    if (parent) parent.add(mesh);
+    return mesh;
+  }
+
+  // Paint a mesh with per-vertex tint & tone colors (for rich multi-biome crayon terrain: grass, white pavements, cobble & clay!)
+  function paintBiome(geo, tintArr, toneArr, parent = scene, weight = 0.24, matKind = kind.earth, explicitId = null) {
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (!geo.attributes.uv) {
+      geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    }
+    const mesh = new T.Mesh(geo, material);
+    const count = geo.attributes.position.count;
+    geo.setAttribute('anchor', new T.BufferAttribute(new Float32Array(count * 3), 3));
+    const data = new Float32Array(count * 10);
+    const key = explicitId !== null ? explicitId : ++nextId;
+    const wClamped = Math.min(2.95, Math.max(0, weight));
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      const base = i * 10;
+      data[base + 0] = tintArr[i3 + 0];
+      data[base + 1] = tintArr[i3 + 1];
+      data[base + 2] = tintArr[i3 + 2];
+      data[base + 3] = toneArr[i3 + 0];
+      data[base + 4] = toneArr[i3 + 1];
+      data[base + 5] = toneArr[i3 + 2];
+      data[base + 6] = wClamped;
+      data[base + 7] = matKind;
+      data[base + 8] = 0;
+      data[base + 9] = key;
+    }
+    const inter = new T.InterleavedBuffer(data, 10);
+    geo.setAttribute('tint', new T.InterleavedBufferAttribute(inter, 3, 0));
+    geo.setAttribute('tone', new T.InterleavedBufferAttribute(inter, 3, 3));
+    geo.setAttribute('info', new T.InterleavedBufferAttribute(inter, 4, 6));
     if (parent) parent.add(mesh);
     return mesh;
   }
@@ -513,6 +556,7 @@ export async function createInkEngine(canvas) {
     allocId,
     group,
     paint,
+    paintBiome,
     box,
     cyl,
     oval,

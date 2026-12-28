@@ -736,9 +736,9 @@ export function buildTrack(ink) {
     ink.join(bridgeGroup, true);
   }
 
-  // ---- 5. Town Ground / Paved Urban Base + Outer Countryside Hills ----
+  // ---- 5. Rich Multi-Biome Town Ground (White Stone Pavements, Sunlit Grass Meadows, Cobble Plazas & Terracotta Gravel!) ----
   {
-    const gridN = 128;
+    const gridN = 140;
     const minX = -390;
     const maxX = 390;
     const minZ = -390;
@@ -746,6 +746,19 @@ export function buildTrack(ink) {
     const xyz = [];
     const uv = [];
     const ix = [];
+    const tints = [];
+    const tones = [];
+
+    // Hand-colored crayon terrain biome palette (R,G,B 0..1)
+    const B = {
+      paveL:   [0.935, 0.905, 0.845], paveD:   [0.755, 0.718, 0.642], // Crisp white/ivory stone pavement!
+      grassL:  [0.525, 0.702, 0.408], grassD:  [0.295, 0.468, 0.248], // Lush sunlit crayon grass meadow!
+      meadowL: [0.648, 0.735, 0.432], meadowD: [0.398, 0.505, 0.258], // Warm golden-olive park grass!
+      cobbleL: [0.768, 0.762, 0.742], cobbleD: [0.535, 0.530, 0.520], // Cool slate-cobble town plaza!
+      gravelL: [0.855, 0.742, 0.575], gravelD: [0.635, 0.495, 0.342], // Warm terracotta courtyard gravel!
+      hillL:   [0.545, 0.658, 0.408], hillD:   [0.318, 0.442, 0.258], // Outer hillside scrub & meadow!
+    };
+    const mix3 = (a, b, f) => [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
 
     for (let iz = 0; iz <= gridN; iz++) {
       const fz = iz / gridN;
@@ -765,7 +778,42 @@ export function buildTrack(ink) {
           y = lerp(q.roadY + 0.12, townElevation(x, z), blend);
         }
         xyz.push(x, y, z);
-        uv.push(fx * 28, fz * 28);
+        uv.push(fx * 30, fz * 30);
+
+        // Organic spatial patches for varied realistic ground types across Bellview Town!
+        const n1 = 0.5 + 0.5 * sin(x * 0.028 + cos(z * 0.024) * 1.4);
+        const n2 = 0.5 + 0.5 * cos(x * 0.019 - z * 0.031 + 0.9);
+        const radial = Math.hypot(x, z);
+
+        // Start from rich meadow grass vs golden grass
+        let cL = mix3(B.grassL, B.meadowL, sm(0.32, 0.72, n1));
+        let cD = mix3(B.grassD, B.meadowD, sm(0.32, 0.72, n1));
+
+        // Terracotta gravel courtyards in Market / Old Town zones
+        const gravelMask = sm(0.56, 0.78, n2) * (1 - sm(235, 300, radial));
+        cL = mix3(cL, B.gravelL, gravelMask * 0.85);
+        cD = mix3(cD, B.gravelD, gravelMask * 0.85);
+
+        // Cool slate-cobble stone plazas near downtown center & canal waterfront
+        const cobbleMask = sm(0.58, 0.80, 1 - n1) * (1 - sm(180, 260, radial));
+        cL = mix3(cL, B.cobbleL, cobbleMask * 0.78);
+        cD = mix3(cD, B.cobbleD, cobbleMask * 0.78);
+
+        // Realistic white/ivory paved stone zones bordering avenues & downtown sidewalk aprons (~35% paved, ~65% lush grass/courtyards!)
+        const nearRoad = 1 - sm(SIDEWALK_OUTER + 1.5, SIDEWALK_OUTER + 22, d);
+        const paveSpot = sm(0.42, 0.68, 0.5 + 0.5 * sin(x * 0.036 + z * 0.029));
+        const paveMask = nearRoad * (0.28 + 0.68 * paveSpot);
+        cL = mix3(cL, B.paveL, paveMask);
+        cD = mix3(cD, B.paveD, paveMask);
+
+        // Outer countryside hills blend smoothly into lush green alpine foothills!
+        const hillMask = sm(245, 325, radial);
+        cL = mix3(cL, B.hillL, hillMask);
+        cD = mix3(cD, B.hillD, hillMask);
+
+        tints.push(cL[0], cL[1], cL[2]);
+        tones.push(cD[0], cD[1], cD[2]);
+
         if (iz < gridN && ixIdx < gridN) {
           const k = iz * (gridN + 1) + ixIdx;
           const k2 = k + gridN + 1;
@@ -773,7 +821,7 @@ export function buildTrack(ink) {
         }
       }
     }
-    ink.paint(ink.geom(xyz, ix, uv), 'd4cbb7/a39884', worldGroup, 0.22, ink.kind.earth);
+    ink.paintBiome(ink.geom(xyz, ix, uv), tints, tones, worldGroup, 0.22, ink.kind.earth);
   }
 
   // ---- 6. Turquoise Town Canal Water + Stone Embankment Walls + Bobbing Canal Boats ----
@@ -815,13 +863,85 @@ export function buildTrack(ink) {
     }
   }
 
-  // ---- 7. Sculpted 2-Tier Panoramic Alpine Mountain Range (ZERO blocky oval blobs! Clouds rendered painter-style in pencil.frag!) ----
+  // ---- 7. Sculpted 2-Tier Panoramic Alpine Mountain Range + Artistic Crayon Hot Air Balloons! ----
   buildPanoramicMountains(ink, worldGroup);
+
+  const balloons = [];
+  {
+    // Sculpted classic teardrop balloon envelope profile (narrow burner throat -> plump crown!)
+    const makeBandLathe = (r0, y0, r1, y1, r2, y2, segs = 14) => {
+      const pts = [new T.Vector2(r0, y0), new T.Vector2(r1, y1), new T.Vector2(r2, y2)];
+      return new T.LatheGeometry(pts, segs);
+    };
+
+    const balloonSpecs = [
+      // Prominently framing the Grand Boulevard / Title Screen skyline right above the alpine peaks!
+      { x: -165, y: 66, z: -315, sc: 1.38, c1: 'df533c/9c222e', c2: 'f7eed8/c9ba9e', c3: 'f5c847/ba7d1d', phase: 0.4 },
+      { x: -255, y: 84, z: -285, sc: 1.15, c1: '45b5a6/1e6e78', c2: 'f7eed8/c9ba9e', c3: 'f08543/b04a1e', phase: 1.7 },
+      { x: -72,  y: 78, z: -328, sc: 1.24, c1: 'f5c847/ba7d1d', c2: 'df533c/9c222e', c3: 'faf3e1/cfc2a8', phase: 2.9 },
+      // Old Town, Clocktower & Market skyline balloons
+      { x: 95,   y: 88, z: -315, sc: 1.28, c1: '7b86cf/434b91', c2: 'f7eed8/c9ba9e', c3: 'f08ca4/b04664', phase: 0.9 },
+      { x: 285,  y: 72, z: -170, sc: 1.32, c1: 'f08242/b0481e', c2: 'faf3e1/cfc2a8', c3: '45b5a6/1e6e78', phase: 4.1 },
+      { x: 315,  y: 94, z: 45,   sc: 1.18, c1: 'e87a94/a83d59', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 5.3 },
+      // Harbor & Canal Bridge horizon balloons
+      { x: 185,  y: 76, z: 318,  sc: 1.34, c1: '45b5a6/1e6e78', c2: 'f5c847/ba7d1d', c3: 'df533c/9c222e', phase: 2.2 },
+      { x: -55,  y: 86, z: 332,  sc: 1.26, c1: 'df533c/9c222e', c2: 'faf3e1/cfc2a8', c3: '7b86cf/434b91', phase: 3.6 },
+      { x: -295, y: 74, z: 120,  sc: 1.22, c1: '6eb368/39703c', c2: 'f5c847/ba7d1d', c3: 'faf3e1/cfc2a8', phase: 4.9 },
+    ];
+
+    for (const bs of balloonSpecs) {
+      const bg = ink.group(worldGroup, bs.x, bs.y, bs.z);
+      bg.scale.setScalar(bs.sc);
+
+      // 4-tier striped painterly teardrop envelope (crown -> upper bulge -> decorative belly band -> tapered lower skirt)
+      ink.paint(makeBandLathe(0.01, 14.8, 4.4, 14.2, 7.6, 11.4, 14), bs.c1, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(7.6, 11.4, 8.6, 8.6, 7.8, 5.8, 14), bs.c2, bg, 0.85, ink.kind.porcelain);
+      ink.paint(makeBandLathe(7.8, 5.8, 6.2, 3.4, 4.2, 1.4, 14), bs.c3, bg, 0.85, ink.kind.wax);
+      ink.paint(makeBandLathe(4.2, 1.4, 2.9, 0.2, 2.1, -0.7, 14), bs.c1, bg, 0.82, ink.kind.wax);
+
+      // Vertical contrasting crayon meridian gores + decorative scalloped equatorial ring!
+      for (let r = 0; r < 6; r++) {
+        const a = (r / 6) * tau;
+        const gore = ink.box(bg, r % 2 === 0 ? bs.c1 : bs.c3, cos(a) * 8.15, 8.5, sin(a) * 8.15, 0.45, 5.2, 1.5, 0.65, ink.kind.wax);
+        gore.rotation.y = -a;
+      }
+      const eqRing = ink.paint(new T.TorusGeometry(8.25, 0.24, 6, 18), bs.c1, bg, 0.72, ink.kind.wax);
+      eqRing.rotation.x = pi / 2;
+      eqRing.position.y = 8.6;
+
+      // Glowing golden propane burner flame nestled in the throat (glows like a warm lantern at sunset & night!)
+      ink.oval(bg, 'ffe866/e88524', 0, -0.65, 0, 1.45, 1.8, 1.45, 0.6, null, ink.kind.enamel, 8);
+
+      // 4 slender suspension ropes descending to the woven wicker gondola basket!
+      for (const sx of [-1.15, 1.15]) {
+        for (const sz of [-1.15, 1.15]) {
+          ink.box(bg, '4a3a3e/2a2024', sx, -2.55, sz, 0.12, 3.8, 0.12, 0.5, ink.kind.ink);
+        }
+      }
+      ink.box(bg, 'c99252/875829', 0, -5.0, 0, 2.9, 2.1, 2.9, 0.9, ink.kind.wood);
+      ink.box(bg, '8f5830/573118', 0, -3.95, 0, 3.15, 0.34, 3.15, 0.85, ink.kind.wood);
+
+      ink.join(bg, true);
+      balloons.push({
+        node: bg,
+        baseX: bs.x,
+        baseY: bs.y,
+        baseZ: bs.z,
+        phase: bs.phase,
+      });
+    }
+  }
 
   function animate(t) {
     for (const b of boats) {
       b.node.position.y = CANAL_WATER_Y + 0.14 + sin(t * 1.9 + b.phase) * 0.1;
       b.node.rotation.z = sin(t * 1.4 + b.phase) * 0.06;
+    }
+    for (const bl of balloons) {
+      bl.node.position.y = bl.baseY + sin(t * 0.55 + bl.phase) * 3.8;
+      bl.node.position.x = bl.baseX + cos(t * 0.18 + bl.phase) * 5.2;
+      bl.node.rotation.y = t * 0.12 + bl.phase;
+      bl.node.rotation.z = sin(t * 0.72 + bl.phase) * 0.045;
     }
   }
 
