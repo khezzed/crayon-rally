@@ -825,7 +825,7 @@ export function buildCity(ink, track) {
     g.rotation.y = yaw;
     const w = 15.5;
     const d = 13.5;
-    const variant = Math.floor(rand() * 3);
+    const variant = Math.floor(rng() * 3);
     const lawnCols = ['97bd73/5f8747', '8cb86c/568041', 'a3c478/6a8e4a', '89b37d/4e754a'];
     ink.box(g, 'c9c0ac/948a76', 0, -1.0, 0, w + 0.8, 2.2, d + 0.8, 0.72, ink.kind.stone);
     ink.box(g, pick(lawnCols), 0, 0.12, 0, w, 0.25, d, 0.55, ink.kind.earth);
@@ -871,16 +871,16 @@ export function buildCity(ink, track) {
 
     const treePalette = ['6ca870/3b6e49', '88b86d/4d7d43', 'd9a94e/9e6a23', 'e07b63/9c4134', '5b9c78/30634c'];
     const treeSpots = [
-      [-5.4, -4.0, 1.0 + rand() * 0.25],
-      [5.5, -3.6, 0.9 + rand() * 0.25],
-      [-5.2, 4.0, 0.85 + rand() * 0.25],
+      [-5.4, -4.0, 1.0 + rng() * 0.25],
+      [5.5, -3.6, 0.9 + rng() * 0.25],
+      [-5.2, 4.0, 0.85 + rng() * 0.25],
     ];
     for (const [tx, tz, sc] of treeSpots) {
       ink.cyl(g, '8f5d38/59341d', tx, 1.5 * sc, tz, 0.22 * sc, 0.34 * sc, 2.8 * sc, 6, 0.8, ink.kind.bark);
       ink.oval(g, pick(treePalette), tx, 3.8 * sc, tz, 2.0 * sc, 2.1 * sc, 2.0 * sc, 0.88, null, ink.kind.wax, 10);
     }
     // Park benches & randomized flowerbeds
-    const benchSide = rand() < 0.5 ? 1 : -1;
+    const benchSide = rng() < 0.5 ? 1 : -1;
     ink.box(g, 'c7884a/824d23', 4.9 * benchSide, 0.62, 3.8, 2.5, 0.24, 0.8, 0.8, ink.kind.wood);
     ink.box(g, 'c7884a/824d23', 4.9 * benchSide, 1.02, 3.45, 2.5, 0.55, 0.12, 0.75, ink.kind.wood);
     for (let fl = 0; fl < 4; fl++) {
