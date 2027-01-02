@@ -1479,13 +1479,24 @@ export function buildCanyonScenery(ink, track) {
         if (!overlaps(p.x, p.z, 11.5) && isFootprintClear(p.x, p.z, aw, ad, yaw)) {
           addAdobeOutpost(ch, p.x, y, p.z, yaw, aw, ah, ad, adobeCols[Math.floor(rng() * adobeCols.length)]);
         }
-      } else if (roll < 0.68) {
+      } else if (roll < 0.72) {
         if (!overlaps(p.x, p.z, 11.5) && isFootprintClear(p.x, p.z, 14, 11, yaw)) {
           addWesternOutpost(ch, p.x, y, p.z, yaw);
         }
-      } else if (roll < 0.82) {
+      } else if (roll < 0.76) {
+        // Reduced windmill frequency so they remain charming desert landmarks instead of repeating everywhere
         if (!overlaps(p.x, p.z, 6.0) && isFootprintClear(p.x, p.z, 4, 4, yaw)) {
           addWindmill(canyonRoot, p.x, y, p.z, yaw);
+        }
+      } else if (roll < 0.87) {
+        // Layered desert hoodoo spire & stepped sandstone boulder formations for extra rock variety!
+        if (!overlaps(p.x, p.z, 7.5) && isFootprintClear(p.x, p.z, 6, 6, yaw)) {
+          const hScale = 0.85 + rng() * 0.8;
+          ink.cyl(ch, 'c96842/853520', p.x, y + 2.8 * hScale, p.z, 1.3 * hScale, 2.2 * hScale, 5.6 * hScale, 7, 0.9, ink.kind.stone);
+          ink.oval(ch, 'de8458/99472b', p.x, y + 5.9 * hScale, p.z, 2.3 * hScale, 0.95 * hScale, 2.0 * hScale, 0.9, null, ink.kind.stone, 8);
+          ink.oval(ch, 'b85b37/78311d', p.x + 2.8, y + 1.1, p.z + 1.6, 2.1, 1.4, 1.7, 0.85, null, ink.kind.stone, 7);
+          registerCollider(p.x, p.z, 3.8 * hScale, 3.8 * hScale, yaw);
+          placed.push({ x: p.x, z: p.z, r: 6.5 });
         }
       } else {
         // Saguaro cactus cluster & red canyon boulders
@@ -1689,12 +1700,56 @@ export function buildCanyonScenery(ink, track) {
     }
   }
 
+  // Playful Canyon Wildlife: hopping Jackrabbits & slithering Desert Snakes crossing the road!
+  const critters = [];
+  const critterSteps = [0.09, 0.21, 0.34, 0.49, 0.62, 0.77, 0.88];
+  for (let i = 0; i < critterSteps.length; i++) {
+    let idx = Math.floor(critterSteps[i] * track.samples.length) % track.samples.length;
+    if (track.samples[idx].isGap || track.samples[idx].isBridge) continue;
+    const s = track.samples[idx];
+    const isRabbit = i % 2 === 0;
+    const g = ink.group(canyonRoot, s.pos.x, s.pos.y, s.pos.z);
+    if (isRabbit) {
+      ink.oval(g, 'd9be9c/997b59', 0, 0.55, 0, 0.48, 0.42, 0.68, 0.8, null, ink.kind.wax, 8);
+      ink.oval(g, 'e6ceb0/a88a67', 0, 0.92, 0.52, 0.32, 0.30, 0.36, 0.8, null, ink.kind.wax, 8);
+      ink.oval(g, 'd9be9c/997b59', -0.14, 1.45, 0.46, 0.09, 0.38, 0.11, 0.7, null, ink.kind.wax, 6);
+      ink.oval(g, 'd9be9c/997b59', 0.14, 1.45, 0.46, 0.09, 0.38, 0.11, 0.7, null, ink.kind.wax, 6);
+      ink.oval(g, 'faf3e1/cfc2a8', 0, 0.55, -0.72, 0.2, 0.2, 0.2, 0.6, null, ink.kind.porcelain, 6);
+    } else {
+      for (let seg = 0; seg < 4; seg++) {
+        ink.oval(g, seg % 2 === 0 ? 'a6b058/646e2b' : '828f44/4c571f', 0, 0.18, 0.4 - seg * 0.42, 0.22 - seg * 0.03, 0.16, 0.28, 0.65, null, ink.kind.wax, 6);
+      }
+    }
+    critters.push({
+      node: g,
+      center: s.pos.clone(),
+      right: s.right.clone(),
+      isRabbit,
+      speed: isRabbit ? 0.34 + (i % 3) * 0.06 : 0.22 + (i % 2) * 0.05,
+      phase: i * 1.9,
+      span: 16.5,
+    });
+  }
+
   function animate(t) {
     for (const wm of windmills) {
       wm.rotor.rotation.z = t * wm.speed;
     }
     for (const fl of flags) {
       fl.node.rotation.x = sin(t * 4.4 + fl.phase) * 0.25 + 0.1;
+    }
+    for (const cr of critters) {
+      const wave = sin(t * cr.speed + cr.phase);
+      const lat = wave * cr.span;
+      const dir = Math.cos(t * cr.speed + cr.phase) >= 0 ? 1 : -1;
+      const hop = cr.isRabbit ? Math.abs(sin(t * 6.5 + cr.phase)) * 0.85 : 0;
+      const slither = cr.isRabbit ? 0 : sin(t * 9.0 + cr.phase) * 0.18;
+      cr.node.position.set(
+        cr.center.x + cr.right.x * lat,
+        cr.center.y + cr.right.y * lat + hop,
+        cr.center.z + cr.right.z * lat
+      );
+      cr.node.rotation.y = Math.atan2(cr.right.x * dir, cr.right.z * dir) + slither;
     }
   }
 

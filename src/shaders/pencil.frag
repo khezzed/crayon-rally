@@ -55,10 +55,10 @@ vec3 computeAtmosphere(vec3 rd, vec3 sunDir, vec2 pix, float tooth, float micro,
   float sunPos = max(0.0, sunDot);
   float lowSun = 1.0 - smoothstep(0.06, 0.34, sunDir.y);
 
-  // Subtle horizontal pastel-crayon sky stroke texture anchored to paper tooth
+  // Delicate horizontal pastel-crayon sky stroke texture (softened to eliminate eye strain while driving)
   float chalkA = texture(waxField, pix * vec2(0.00068, 0.0020)).r;
   float chalkB = texture(waxField, pix * vec2(0.00135, 0.0030) + vec2(0.31, 0.14)).g;
-  float skyGrain = 0.042 * (chalkA - 0.5) + 0.026 * (chalkB - 0.5) + 0.032 * (tooth - 0.5) + 0.018 * (micro - 0.5);
+  float skyGrain = 0.015 * (chalkA - 0.5) + 0.010 * (chalkB - 0.5) + 0.012 * (tooth - 0.5) + 0.008 * (micro - 0.5);
 
   // 1. Rich 4-Band Vertical Sky Gradient compressed cleanly so ALL bands shine inside the racing viewport!
   //    (Chase camera top bezel sees elev ~0.23..0.26, so Horizon -> Lower -> Mid -> Zenith all appear in frame!)
@@ -225,20 +225,19 @@ void main() {
   vec3 rd = normalize(camFwd + camRight * (ndc.x * camLens.x * camLens.y) + camUp * (ndc.y * camLens.x));
   vec3 sunDir = normalize(lightDir);
 
-  // Paper tooth stays fixed on the sheet so the frame never shimmers while driving.
-  float micro = grain(pix * 1.02);
-  float tooth = grain(pix * 0.52 + 1.0);
-  float wash = grain(pix * 0.16) * 0.5 + grain(pix * 0.058) * 0.32 + grain(pix * 0.021) * 0.18;
+  // Fine, gentle paper tooth fixed on the sheet (large blotches removed for visual comfort at speed).
+  float micro = grain(pix * 1.12);
+  float tooth = grain(pix * 0.56 + 1.0);
+  float wash = grain(pix * 0.18) * 0.5 + grain(pix * 0.075) * 0.5;
   vec3 paper = paperTint + (
-    0.048 * (micro - 0.5) +
-    0.046 * (tooth - 0.5) +
-    0.050 * (wash - 0.5) +
-    0.020 * (grain(pix * 0.009) - 0.5)
+    0.018 * (micro - 0.5) +
+    0.016 * (tooth - 0.5) +
+    0.009 * (wash - 0.5)
   );
 
-  // Organic paper-tooth micro-warp so straight digital edges feel hand-drawn.
-  vec2 warp = vec2(grain(pix / 16.0), grain(pix / 22.0 + 91.0)) - 0.5;
-  vec2 uvp = uv + (0.95 * warp + 0.30 * vec2(micro - 0.5, tooth - 0.5)) * lens.w / viewport;
+  // Subtle paper-tooth micro-warp so edges feel hand-drawn without shimmering at high speed.
+  vec2 warp = vec2(grain(pix / 18.0), grain(pix / 24.0 + 91.0)) - 0.5;
+  vec2 uvp = uv + (0.48 * warp + 0.12 * vec2(micro - 0.5, tooth - 0.5)) * lens.w / viewport;
   uvp = clamp(uvp, vec2(0.001), vec2(0.999));
 
   vec4 a = texture(lines, uvp);
@@ -279,14 +278,14 @@ void main() {
   vec4 y = texture(waxField, uvCross * 1.247 + 0.06);
   vec4 chalk = texture(waxField, uvWax * 2.014 - 0.14);
   vec4 toothMap = texture(waxField, pix * (1.0 / 857.0));
-  float tooth2 = 0.285 * micro + 0.25 * tooth + 0.188 * grain(pix * 1.96) + 0.167 * toothMap.a + 0.11 * wash;
+  float tooth2 = 0.32 * micro + 0.28 * tooth + 0.22 * grain(pix * 1.96) + 0.12 * toothMap.a + 0.06 * wash;
 
   float baseLayer = 0.43 * x.r + 0.205 * y.r + 0.24 * chalk.r + 0.125 * toothMap.r;
   float marks = 0.421 * x.g + 0.154 * y.g + 0.166 * chalk.g + 0.14 * x.a + 0.119 * y.a;
   float toothDepth = 0.552 * tooth2 + 0.26 * chalk.a + 0.188 * x.a;
-  float paperSkip = min(1.0, x.b * 0.726 + chalk.b * 0.583 + toothMap.b * 0.414);
+  float paperSkip = min(1.0, x.b * 0.46 + chalk.b * 0.34 + toothMap.b * 0.18);
   float pressure = 0.34 * baseLayer + 0.31 * marks + 0.35 * toothDepth;
-  float coat = clamp(0.842 + (pressure - 0.5) * 2.12 + (marks - 0.5) * 0.41 - 0.78 * paperSkip, 0.06, 1.0);
+  float coat = clamp(0.90 + (pressure - 0.5) * 1.18 + (marks - 0.5) * 0.22 - 0.34 * paperSkip, 0.28, 1.0);
   float tone = clamp(b.a, 0.0, 1.0);
   float pigment = 0.94;
 
@@ -335,8 +334,8 @@ void main() {
   vec3 under = mix(litPigment, darkPigment, darken);
   vec3 c = mix(paper, under, clamp(pigment * coat + 0.052 * tone, 0.0, 1.0));
 
-  float scratch = 0.18 * (micro - 0.5) + 0.15 * (tooth - 0.5) + 0.23 * (chalk.a - 0.5) + 0.12 * (x.g - 0.5) + 0.09 * (y.g - 0.5);
-  c += scratch * mix(0.36, 1.0, coat) * (0.46 + 0.52 * min(1.0, length(b.rgb - paperTint) * 2.0 + darken));
+  float scratch = 0.065 * (micro - 0.5) + 0.055 * (tooth - 0.5) + 0.058 * (chalk.a - 0.5) + 0.048 * (x.g - 0.5) + 0.036 * (y.g - 0.5);
+  c += scratch * mix(0.32, 0.92, coat) * (0.42 + 0.45 * min(1.0, length(b.rgb - paperTint) * 1.8 + darken));
 
   if (k == 0.0 || k == 8.0 || k == 3.0) c = mix(c, c * (0.926 + 0.048 * chalk.r), darken * 0.80);
   if (k == 4.0) c = mix(b.rgb, q.rgb, b.a * 0.5) + 0.045 * (micro - 0.5);

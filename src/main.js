@@ -713,7 +713,8 @@ async function boot() {
 
       if (gpFire && !gpPrev.fire) firePlayerItem(gpBrake > 0.35 || (gp.axes[1] || 0) > 0.55);
       if (gpCam && !gpPrev.cam && mode !== 'title') {
-        cameraRig.cycleMode();
+        const nextCam = cameraRig.cycleMode();
+        showBanner(`CAMERA: ${nextCam.toUpperCase()}`, '#4db3a3', 1.15);
         ui.refreshInputUI();
       }
       if (gpSky && !gpPrev.sky) applyWeather(null);
@@ -750,7 +751,8 @@ async function boot() {
     if (e.code === 'KeyE' && mode === 'racing') firePlayerItem(keys.down);
     if (e.code === 'KeyF' && mode === 'racing') firePlayerItem(true);
     if (e.code === 'KeyC' && mode !== 'title') {
-      cameraRig.cycleMode();
+      const nextCam = cameraRig.cycleMode();
+      showBanner(`CAMERA: ${nextCam.toUpperCase()}`, '#4db3a3', 1.15);
       ui.refreshInputUI();
     }
     if (e.code === 'KeyT') applyWeather(null);

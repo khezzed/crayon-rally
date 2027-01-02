@@ -8,6 +8,7 @@ export function createCameraRig(ink) {
   const camLook = v(-200, 4, 80);
   let camFov = 42;
   let cameraMode = 0;
+  let transitionTimer = 0;
 
   function snapToPlayer(player, baseFov = 42) {
     if (!player) return;
@@ -50,35 +51,39 @@ export function createCameraRig(ink) {
     const fz = cos(player.yaw);
     const speedRatio = clamp(Math.abs(player.vf) / 76, 0, 1.38);
     const airBonus = clamp((player.airY || 0) * 0.45, 0, 3.2);
+    if (transitionTimer > 0) transitionTimer = Math.max(0, transitionTimer - dt);
 
     let desiredPos;
     let desiredLook;
     let targetFov =
       settings.baseFov +
-      speedRatio * 9.5 +
-      (player.highlighterTimer > 0 ? 11.5 : player.boostTimer > 0 ? 6.0 + player.boostTier * 1.4 : 0) +
-      airBonus * 1.6;
+      speedRatio * 16.0 +
+      (player.highlighterTimer > 0 ? 15.0 : player.boostTimer > 0 ? 8.5 + player.boostTier * 1.8 : 0) +
+      airBonus * 1.8;
     let camRoll = 0;
 
     if (cameraMode === 0) {
-      const back = 13.6 + speedRatio * 2.1 + airBonus * 0.8;
-      const up = 5.45 + speedRatio * 0.55 + airBonus * 0.4;
+      // Closer, lower chase framing makes road rush past faster for stronger perceived speed.
+      const back = 11.4 + speedRatio * 1.9 + airBonus * 0.8;
+      const up = 4.55 + speedRatio * 0.42 + airBonus * 0.4;
       desiredPos = v(player.pos.x - fx * back, player.pos.y + up, player.pos.z - fz * back);
-      desiredLook = v(player.pos.x + fx * 12.8, player.pos.y + 1.9, player.pos.z + fz * 12.8);
-      camRoll = clamp(-player.vl * 0.0024, -0.045, 0.045);
+      desiredLook = v(player.pos.x + fx * 14.5, player.pos.y + 1.85, player.pos.z + fz * 14.5);
+      camRoll = clamp(-player.vl * 0.0032, -0.058, 0.058);
     } else if (cameraMode === 1) {
-      const back = 9.6 + speedRatio * 1.3;
-      desiredPos = v(player.pos.x - fx * back, player.pos.y + 3.15 + airBonus * 0.3, player.pos.z - fz * back);
-      desiredLook = v(player.pos.x + fx * 14.8, player.pos.y + 1.65, player.pos.z + fz * 14.8);
-      targetFov += 5;
-      camRoll = clamp(-player.vl * 0.0032, -0.055, 0.055);
+      const back = 8.4 + speedRatio * 1.25;
+      desiredPos = v(player.pos.x - fx * back, player.pos.y + 2.75 + airBonus * 0.3, player.pos.z - fz * back);
+      desiredLook = v(player.pos.x + fx * 16.5, player.pos.y + 1.55, player.pos.z + fz * 16.5);
+      targetFov += 6.5;
+      camRoll = clamp(-player.vl * 0.0040, -0.068, 0.068);
     } else {
       desiredPos = v(player.pos.x - 34, player.pos.y + 42, player.pos.z + 36);
       desiredLook = v(player.pos.x + fx * 8.0, player.pos.y + 1.2, player.pos.z + fz * 8.0);
       targetFov = 36;
     }
 
-    const smooth = cameraMode === 2 ? 6.5 : 9.4;
+    // Smooth intentional glide when player cycles camera modes so it never feels like a glitch.
+    const smoothBase = cameraMode === 2 ? 6.5 : 9.6;
+    const smooth = transitionTimer > 0 ? 4.4 : smoothBase;
     camPos.x = damp(camPos.x, desiredPos.x, smooth, dt);
     camPos.y = damp(camPos.y, desiredPos.y, smooth * 0.92, dt);
     camPos.z = damp(camPos.z, desiredPos.z, smooth, dt);
@@ -88,14 +93,22 @@ export function createCameraRig(ink) {
     camLook.z = damp(camLook.z, desiredLook.z, smooth * 1.35, dt);
 
     const shakePos = camPos.clone();
-    if (settings.cameraShake && player.crashShake > 0.02) {
-      const amp = player.crashShake * 0.65;
-      shakePos.x += (Math.random() - 0.5) * amp;
-      shakePos.y += (Math.random() - 0.5) * amp * 0.7;
-      shakePos.z += (Math.random() - 0.5) * amp;
+    if (settings.cameraShake) {
+      if (player.crashShake > 0.02) {
+        const amp = player.crashShake * 0.65;
+        shakePos.x += (Math.random() - 0.5) * amp;
+        shakePos.y += (Math.random() - 0.5) * amp * 0.7;
+        shakePos.z += (Math.random() - 0.5) * amp;
+      }
+      // Subtle high-speed rumble for tactile speed feedback (amplified on boost/highlighter).
+      if (speedRatio > 0.72 && player.airY < 0.2 && cameraMode !== 2) {
+        const sAmp = (speedRatio - 0.72) * 0.085 + (player.highlighterTimer > 0 ? 0.07 : player.boostTimer > 0 ? 0.04 : 0);
+        shakePos.x += Math.sin(t * 47.0) * sAmp;
+        shakePos.y += Math.cos(t * 59.0) * sAmp * 0.65;
+      }
     }
 
-    camFov = damp(camFov, targetFov, 7.2, dt);
+    camFov = damp(camFov, targetFov, transitionTimer > 0 ? 5.2 : 7.6, dt);
     ink.setCameraLook(shakePos, camLook, camFov, camRoll);
     ink.updateSunTarget(player.pos);
   }
@@ -110,6 +123,7 @@ export function createCameraRig(ink) {
     },
     cycleMode() {
       cameraMode = (cameraMode + 1) % CAMERA_MODES.length;
+      transitionTimer = 0.75;
       return CAMERA_MODES[cameraMode];
     },
     snapToPlayer,

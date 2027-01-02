@@ -1295,6 +1295,35 @@ export function buildHolidayScenery(ink, track) {
     }
   }
 
+  // Visible gleaming icy patches on Frostpine's road matching the slippery physics zones in physics.js!
+  const icePatchGeo = new T.PlaneGeometry(13.5, 9.5);
+  icePatchGeo.rotateX(-pi / 2);
+  for (let i = 0; i < track.samples.length; i += 3) {
+    const s = track.samples[i];
+    if (s.isBridge || s.isGap) continue;
+    if (Math.sin(s.u * Math.PI * 14.0) > 0.74) {
+      const m = ink.paint(icePatchGeo.clone(), 'bfe8fa/72b4d4', holidayRoot, 0.45, ink.kind.enamel);
+      m.position.set(s.pos.x, s.pos.y + 0.045, s.pos.z);
+      m.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
+    }
+  }
+
+  // Charming snow-rimmed mini frozen ponds scattered near the village edge for extra winter variety!
+  const pondFrac = [0.11, 0.27, 0.48, 0.71, 0.87];
+  for (let i = 0; i < pondFrac.length; i++) {
+    const idx = Math.floor(pondFrac[i] * track.samples.length) % track.samples.length;
+    const s = track.samples[idx];
+    if (s.isBridge) continue;
+    const side = i % 2 === 0 ? 1 : -1;
+    const px = s.pos.x + s.right.x * side * 34;
+    const pz = s.pos.z + s.right.z * side * 34;
+    const py = track.groundHeightAt(px, pz) + 0.08;
+    const ch = getChunk(px, pz);
+    ink.oval(ch, 'f5f9ff/b8cce0', px, py, pz, 9.2, 0.5, 6.8, 0.7, null, ink.kind.porcelain, 12);
+    ink.oval(ch, 'a6e2f5/61a7c4', px, py + 0.16, pz, 7.6, 0.35, 5.4, 0.55, null, ink.kind.enamel, 12);
+    ink.oval(ch, 'ffffff/dcebfa', px - 2.0, py + 0.28, pz - 1.1, 2.2, 0.12, 0.9, 0.35, null, ink.kind.porcelain, 8);
+  }
+
   function animate(t) {
     for (const fl of flags) {
       fl.node.position.y += sin(t * 3.8 + fl.phase) * 0.002;

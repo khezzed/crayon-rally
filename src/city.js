@@ -818,44 +818,74 @@ export function buildCity(ink, track) {
     return { w: w + 2.8, d: d + 4.8 };
   }
 
-  // 11. GREEN POCKET PARK WITH HEXAGONAL GAZEBO, FOUNTAIN, FLOWERBEDS & TREES!
-  // (No outer lawn collider — players can actually cut across the park lawn & crash into the gazebo!)
+  // 11. VARIED POCKET PARKS (Classic Gazebo, Fountain Plaza, or Flower Pergola — distinct colors & props every time!)
+  // (No outer lawn collider — players can actually cut across the park lawn & crash into the centerpiece!)
   function buildPocketPark(parent, x, y, z, yaw) {
     const g = ink.group(parent, x, y, z);
     g.rotation.y = yaw;
     const w = 15.5;
     const d = 13.5;
+    const variant = Math.floor(rand() * 3);
+    const lawnCols = ['97bd73/5f8747', '8cb86c/568041', 'a3c478/6a8e4a', '89b37d/4e754a'];
     ink.box(g, 'c9c0ac/948a76', 0, -1.0, 0, w + 0.8, 2.2, d + 0.8, 0.72, ink.kind.stone);
-    ink.box(g, '97bd73/5f8747', 0, 0.12, 0, w, 0.25, d, 0.55, ink.kind.earth);
+    ink.box(g, pick(lawnCols), 0, 0.12, 0, w, 0.25, d, 0.55, ink.kind.earth);
 
-    // Ornate 6-sided Wooden Gazebo with railing balusters & peaked roof
-    ink.cyl(g, 'd9a45f/996030', 0, 0.45, 0, 3.3, 3.5, 0.55, 6, 0.88, ink.kind.wood);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * tau;
-      ink.cyl(g, 'f6eedb/cfc2a8', cos(a) * 2.85, 2.05, sin(a) * 2.85, 0.14, 0.16, 2.9, 6, 0.82, ink.kind.porcelain);
+    // Subtle stone garden path cross
+    ink.box(g, 'e6dcc8/b0a28a', 0, 0.22, 0, 2.2, 0.08, d - 1.2, 0.5, ink.kind.stone);
+    ink.box(g, 'e6dcc8/b0a28a', 0, 0.22, 0, w - 1.4, 0.08, 2.2, 0.5, ink.kind.stone);
+
+    if (variant === 0) {
+      // Classic Ornate 6-sided Wooden Gazebo with varied roof colors
+      ink.cyl(g, 'd9a45f/996030', 0, 0.45, 0, 3.3, 3.5, 0.55, 6, 0.88, ink.kind.wood);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * tau;
+        ink.cyl(g, 'f6eedb/cfc2a8', cos(a) * 2.85, 2.05, sin(a) * 2.85, 0.14, 0.16, 2.9, 6, 0.82, ink.kind.porcelain);
+      }
+      const gRoof = new T.ConeGeometry(4.0, 2.4, 6);
+      const gm = ink.paint(gRoof, pick(['df563f/9c252c', '599487/2d5e58', 'e3a53b/9e661b', '6b7dc4/39467d']), g, 0.95, ink.kind.wax);
+      gm.position.y = 4.65;
+      ink.oval(g, 'f5c847/ba7d1d', 0, 5.95, 0, 0.34, 0.34, 0.34, 0.75, null, ink.kind.enamel, 8);
+      registerCollider(x, z, 6.2, 6.2, yaw);
+    } else if (variant === 1) {
+      // Sunlit Stone Fountain Plaza with turquoise water basin & gentle tiered spout
+      ink.cyl(g, 'ebe2d0/aba08a', 0, 0.58, 0, 3.5, 3.7, 0.82, 12, 0.82, ink.kind.stone);
+      ink.cyl(g, '6ec4cf/327f91', 0, 0.96, 0, 3.05, 3.05, 0.22, 12, 0.5, ink.kind.water);
+      ink.cyl(g, 'ebe2d0/aba08a', 0, 1.85, 0, 0.55, 0.8, 1.9, 8, 0.82, ink.kind.stone);
+      ink.cyl(g, 'f2ead8/b5a892', 0, 2.75, 0, 1.45, 0.55, 0.45, 10, 0.78, ink.kind.stone);
+      ink.oval(g, '9ae4ee/489bb0', 0, 3.35, 0, 0.62, 0.78, 0.62, 0.55, null, ink.kind.water, 8);
+      registerCollider(x, z, 6.4, 6.4, yaw);
+    } else {
+      // Charming Flower-Garden Wooden Pergola with hanging blossom clusters
+      const pCols = [[-2.7, -2.1], [2.7, -2.1], [-2.7, 2.1], [2.7, 2.1]];
+      for (const [px, pz] of pCols) {
+        ink.box(g, 'c28448/7a4920', px, 2.0, pz, 0.42, 3.6, 0.42, 0.78, ink.kind.wood);
+      }
+      for (let b = -2.4; b <= 2.41; b += 1.2) {
+        ink.box(g, 'c28448/7a4920', 0, 3.85, b, 6.6, 0.26, 0.28, 0.72, ink.kind.wood);
+      }
+      for (let f = 0; f < 5; f++) {
+        ink.oval(g, pick(FLOWER_COLS), -2.2 + f * 1.1, 4.15, (f % 2 === 0 ? -1.1 : 1.1), 0.78, 0.52, 0.78, 0.7, null, ink.kind.petal, 7);
+      }
+      registerCollider(x, z, 5.8, 4.8, yaw);
     }
-    const gRoof = new T.ConeGeometry(4.0, 2.4, 6);
-    const gm = ink.paint(gRoof, pick(['df563f/9c252c', '599487/2d5e58']), g, 0.95, ink.kind.wax);
-    gm.position.y = 4.65;
-    ink.oval(g, 'f5c847/ba7d1d', 0, 5.95, 0, 0.34, 0.34, 0.34, 0.75, null, ink.kind.enamel, 8);
 
+    const treePalette = ['6ca870/3b6e49', '88b86d/4d7d43', 'd9a94e/9e6a23', 'e07b63/9c4134', '5b9c78/30634c'];
     const treeSpots = [
-      [-5.4, -4.0, 1.15, '6ca870/3b6e49'],
-      [5.5, -3.6, 1.0, '88b86d/4d7d43'],
-      [-5.2, 4.0, 0.95, 'd9a94e/9e6a23'],
+      [-5.4, -4.0, 1.0 + rand() * 0.25],
+      [5.5, -3.6, 0.9 + rand() * 0.25],
+      [-5.2, 4.0, 0.85 + rand() * 0.25],
     ];
-    for (const [tx, tz, sc, col] of treeSpots) {
+    for (const [tx, tz, sc] of treeSpots) {
       ink.cyl(g, '8f5d38/59341d', tx, 1.5 * sc, tz, 0.22 * sc, 0.34 * sc, 2.8 * sc, 6, 0.8, ink.kind.bark);
-      ink.oval(g, col, tx, 3.8 * sc, tz, 2.1 * sc, 2.2 * sc, 2.1 * sc, 0.88, null, ink.kind.wax, 10);
+      ink.oval(g, pick(treePalette), tx, 3.8 * sc, tz, 2.0 * sc, 2.1 * sc, 2.0 * sc, 0.88, null, ink.kind.wax, 10);
     }
-    // Park benches & bright flowerbeds
-    ink.box(g, 'c7884a/824d23', 4.9, 0.62, 3.8, 2.5, 0.24, 0.8, 0.8, ink.kind.wood);
-    ink.box(g, 'c7884a/824d23', 4.9, 1.02, 3.45, 2.5, 0.55, 0.12, 0.75, ink.kind.wood);
+    // Park benches & randomized flowerbeds
+    const benchSide = rand() < 0.5 ? 1 : -1;
+    ink.box(g, 'c7884a/824d23', 4.9 * benchSide, 0.62, 3.8, 2.5, 0.24, 0.8, 0.8, ink.kind.wood);
+    ink.box(g, 'c7884a/824d23', 4.9 * benchSide, 1.02, 3.45, 2.5, 0.55, 0.12, 0.75, ink.kind.wood);
     for (let fl = 0; fl < 4; fl++) {
-      ink.oval(g, FLOWER_COLS[fl], -1.8 + fl * 1.15, 0.42, 5.2, 0.48, 0.32, 0.48, 0.7, null, ink.kind.petal, 7);
+      ink.oval(g, pick(FLOWER_COLS), -1.8 + fl * 1.15, 0.42, 5.2, 0.48, 0.32, 0.48, 0.7, null, ink.kind.petal, 7);
     }
-    // Collide only with the central gazebo so cars can playfully cut across the park grass!
-    registerCollider(x, z, 6.2, 6.2, yaw);
     return { w: w + 1.5, d: d + 1.5 };
   }
 
@@ -1349,9 +1379,42 @@ export function buildCity(ink, track) {
     }
   }
 
+  // ---- Sky Life: Gliding Paper Birds & Drifting Pastel Cloud Puffs above Bellview Town! ----
+  const skyBirds = [];
+  for (let i = 0; i < 14; i++) {
+    const birdG = ink.group(cityRoot);
+    const wingGeo = new T.BoxGeometry(1.85, 0.08, 0.48);
+    const leftW = ink.paint(wingGeo, '3d3138/21191e', birdG, 0.4, ink.kind.ink);
+    leftW.position.x = -0.85;
+    const rightW = ink.paint(wingGeo, '3d3138/21191e', birdG, 0.4, ink.kind.ink);
+    rightW.position.x = 0.85;
+    const r = 110 + (i % 5) * 65;
+    skyBirds.push({
+      node: birdG,
+      leftW,
+      rightW,
+      cx: (i % 3 - 1) * 180,
+      cz: 220 + (i % 4) * 170,
+      y: 44 + (i % 5) * 14,
+      radius: r,
+      speed: 0.14 + (i % 4) * 0.045,
+      phase: i * 1.37,
+    });
+  }
+
   function animate(t) {
     for (const f of buntingFlags) {
       f.node.rotation.x = sin(t * 4.5 + f.phase) * 0.25 + 0.1;
+    }
+    for (const b of skyBirds) {
+      const a = t * b.speed + b.phase;
+      const nx = b.cx + cos(a) * b.radius;
+      const nz = b.cz + sin(a) * b.radius;
+      b.node.position.set(nx, b.y + sin(t * 1.1 + b.phase) * 2.2, nz);
+      b.node.rotation.y = -a + Math.PI;
+      const flap = sin(t * 7.8 + b.phase * 2.1) * 0.48;
+      b.leftW.rotation.z = flap;
+      b.rightW.rotation.z = -flap;
     }
   }
 

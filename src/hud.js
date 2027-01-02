@@ -532,11 +532,27 @@ export function createHud(canvas, initialTrack) {
       ctx.beginPath();
       ctx.roundRect(-6, -10, 12, 22, 6);
       ctx.stroke();
+    } else if (itemId === 'rubber_band') {
+      ctx.strokeStyle = '#ff7043';
+      ctx.lineWidth = 5.2;
+      ctx.beginPath();
+      ctx.ellipse(-2, 1, 15, 10, -0.38, 0, tau);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd57a';
+      ctx.lineWidth = 4.0;
+      ctx.beginPath();
+      ctx.ellipse(3, -1, 11, 8, 0.55, 0, tau);
+      ctx.stroke();
+      ctx.strokeStyle = '#423134';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(-2, 1, 15, 10, -0.38, 0, tau);
+      ctx.stroke();
     }
     ctx.restore();
   }
 
-  const ITEM_LIST = ['pencil', 'plane', 'eraser', 'highlighter', 'shield'];
+  const ITEM_LIST = ['pencil', 'plane', 'eraser', 'highlighter', 'shield', 'rubber_band'];
 
   // Clean Top-Center Item Box: HIDDEN when empty, crisp Ammo Charge Pips & zero text overlap when active!
   function drawItemBox(player, prompts, t) {
@@ -967,7 +983,7 @@ export function createHud(canvas, initialTrack) {
     drawLockReticle(lockedTarget, lockedActive, camera, t);
     drawComicStamps(dt, camera);
 
-    const speedFactor = clamp((Math.abs(player.vf) - 52) / 26, 0, 0.78);
+    const speedFactor = clamp((Math.abs(player.vf) - 38) / 36, 0, 0.85);
     const turboActive = player.highlighterTimer > 0;
     const boostFactor = turboActive ? 1.15 : player.boostTimer > 0 ? 1.0 : 0;
     drawSpeedLines(Math.max(speedFactor, boostFactor), t, turboActive);

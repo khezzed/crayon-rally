@@ -15,29 +15,33 @@ export const ITEMS = {
   eraser: { id: 'eraser', name: 'Pink Eraser', color: '#e87a90', desc: 'Rear trap / fwd lob', uses: 3 },
   highlighter: { id: 'highlighter', name: 'Highlighter Turbo', color: '#f5d242', desc: 'Mega boost & ram!', uses: 1 },
   shield: { id: 'shield', name: 'Paperclip Shield', color: '#7582cc', desc: 'Blocks hits & rams', uses: 1 },
+  rubber_band: { id: 'rubber_band', name: 'Rubber Band', color: '#ff7043', desc: 'Slingshot hop-dash!', uses: 2 },
 };
 
-const ITEM_KEYS = ['pencil', 'plane', 'eraser', 'highlighter', 'shield'];
+const ITEM_KEYS = ['pencil', 'plane', 'eraser', 'highlighter', 'shield', 'rubber_band'];
 
 export function rollItem(rank, totalCars, freeDrive) {
   const r = Math.random();
   if (freeDrive) {
-    if (r < 0.30) return 'pencil';
-    if (r < 0.56) return 'plane';
-    if (r < 0.76) return 'highlighter';
-    if (r < 0.90) return 'shield';
+    if (r < 0.24) return 'pencil';
+    if (r < 0.46) return 'plane';
+    if (r < 0.64) return 'highlighter';
+    if (r < 0.80) return 'rubber_band';
+    if (r < 0.91) return 'shield';
     return 'eraser';
   }
   if (rank <= 1) {
-    if (r < 0.36) return 'eraser';
-    if (r < 0.68) return 'shield';
-    if (r < 0.90) return 'pencil';
+    if (r < 0.30) return 'eraser';
+    if (r < 0.56) return 'shield';
+    if (r < 0.78) return 'pencil';
+    if (r < 0.90) return 'rubber_band';
     return 'highlighter';
   }
   if (rank >= totalCars - 1) {
-    if (r < 0.36) return 'highlighter';
-    if (r < 0.70) return 'plane';
-    if (r < 0.88) return 'pencil';
+    if (r < 0.32) return 'highlighter';
+    if (r < 0.60) return 'plane';
+    if (r < 0.78) return 'rubber_band';
+    if (r < 0.90) return 'pencil';
     return 'shield';
   }
   return ITEM_KEYS[Math.floor(r * ITEM_KEYS.length)];
@@ -110,10 +114,10 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
   const rowZones = [
     { u: 0.045, items: [{ lat: -10.2, id: 'plane' },       { lat: 0.0, id: 'pencil' },      { lat: 10.2, id: 'shield' }] },
     { u: 0.165, items: [{ lat: -10.2, id: 'eraser' },      { lat: 0.0, id: 'highlighter' }, { lat: 10.2, id: 'pencil' }] },
-    { u: 0.295, items: [{ lat: -10.2, id: 'highlighter' }, { lat: 0.0, id: 'shield' },      { lat: 10.2, id: 'plane' }] },
+    { u: 0.295, items: [{ lat: -10.2, id: 'highlighter' }, { lat: 0.0, id: 'rubber_band' }, { lat: 10.2, id: 'plane' }] },
     { u: 0.420, items: [{ lat: -10.2, id: 'pencil' },      { lat: 0.0, id: 'eraser' },      { lat: 10.2, id: 'highlighter' }] },
     { u: 0.545, items: [{ lat: -10.2, id: 'shield' },      { lat: 0.0, id: 'plane' },       { lat: 10.2, id: 'eraser' }] },
-    { u: 0.670, items: [{ lat: -10.2, id: 'pencil' },      { lat: 0.0, id: 'highlighter' }, { lat: 10.2, id: 'shield' }] },
+    { u: 0.670, items: [{ lat: -10.2, id: 'rubber_band' }, { lat: 0.0, id: 'highlighter' }, { lat: 10.2, id: 'shield' }] },
     { u: 0.795, items: [{ lat: -10.2, id: 'eraser' },      { lat: 0.0, id: 'plane' },       { lat: 10.2, id: 'pencil' }] },
     { u: 0.915, items: [{ lat: -10.2, id: 'highlighter' }, { lat: 0.0, id: 'shield' },      { lat: 10.2, id: 'eraser' }] },
   ];
@@ -198,6 +202,18 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
       ink.box(tilt, '57a6f0/265b94', 0, 0, -0.64, 1.60, 0.80, 0.92, 1.75, ink.kind.wax);
       ink.box(tilt, 'fffcf0/cfc2a8', 0, 0, -0.08, 1.70, 0.88, 0.56, 1.65, ink.kind.porcelain);
       return { g, haloCol: 'ff6e99/b82f57' };
+    }
+
+    if (itemId === 'rubber_band') {
+      // Chunky Cartoony Coiled Coral & Cream Rubber Band Slingshot!
+      const coil = ink.group(g);
+      coil.rotation.set(0.35, 0.25, -0.35);
+      coil.scale.setScalar(1.25);
+      const r1 = ink.paint(new T.TorusGeometry(0.95, 0.20, 8, 20), 'ff7043/b83918', coil, 1.70, ink.kind.wax);
+      r1.rotation.x = 0.25;
+      const r2 = ink.paint(new T.TorusGeometry(0.72, 0.16, 8, 18), 'ffd57a/b88628', coil, 1.65, ink.kind.wax);
+      r2.rotation.set(-0.55, 0.35, 0.15);
+      return { g, haloCol: 'ff8559/b83918' };
     }
 
     // 'highlighter' — Chunky Cartoony Electric-Yellow Chisel-Tip Highlighter Marker!
@@ -556,6 +572,24 @@ export function createWeaponSystem(ink, track, audio, spawnBurst, vfx, triggerFl
         triggerFlash('#ffe642', 0.42);
         car.crashShake = Math.max(car.crashShake, 0.48);
         showBanner('HIGHLIGHTER TURBO!!', '#ebb543', 1.2);
+      }
+      return true;
+    }
+
+    if (item === 'rubber_band') {
+      car.boostTimer = Math.max(car.boostTimer, 1.15);
+      car.boostTier = Math.max(car.boostTier, 2);
+      car.vf = Math.max(car.vf + 22, 68);
+      car.airVy = Math.max(car.airVy, 7.2);
+      car.heave = 0.24;
+      car.shieldTimer = Math.max(car.shieldTimer, 1.0);
+      ensureShieldVisual(car);
+      vfx.burstTurboActivate(car.pos, car.yaw);
+      if (car.isPlayer) {
+        audio.playWeapon('highlighter');
+        triggerFlash('#ff7043', 0.28);
+        car.crashShake = Math.max(car.crashShake, 0.34);
+        showBanner('SLINGSHOT DASH!', '#ff7043', 0.95);
       }
       return true;
     }

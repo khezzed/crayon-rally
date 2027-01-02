@@ -56,9 +56,11 @@ export function createCarState({ id, name, isPlayer, swatch, tuning, startSample
     braking: false,
     drifting: false,
     driftDir: 0,
+    driftEntry: 0,
     driftCharge: 0,
     driftTier: 0,
     driftVisualSlip: 0,
+    onIce: false,
     boostTimer: 0,
     boostTier: 0,
     boostJustFired: 0,
@@ -353,17 +355,17 @@ export function stepCarPhysics(
   car.vf -= car.vf * drag * dt;
   car.vf = clamp(car.vf, -20.0, maxSpeed);
 
-  // ---- Ultra-Sharp, Instant-Snap Arcade Powerslide (Carves 90° L-Curves Cleanly Even Last-Second!) ----
+  // ---- Smooth Mario-Kart / Burnout Arcade Powerslide (Progressive Entry, Playful Hop, Rewarding Mini-Turbo!) ----
   const canDrift = car.vf > 12.0 && car.airY < 0.25;
   if (driftBtn && canDrift && (Math.abs(steer) > 0.05 || car.drifting)) {
     if (!car.drifting) {
       car.drifting = true;
       car.driftDir = Math.sign(steer);
-      // Instant crisp ~8° nose-in hop-snap toward the drift direction + kill outward momentum immediately!
-      car.yaw = wrapAngle(car.yaw - car.driftDir * 0.14);
-      car.vl = car.driftDir * 2.5;
-      car.heave = 0.13;
+      car.driftEntry = 0.0;
+      // Gentle playful kart hop instead of jarring instant sideways teleport!
+      car.heave = 0.16;
     }
+    car.driftEntry = clamp((car.driftEntry || 0) + dt * 4.4, 0, 1);
   } else {
     if (car.drifting) {
       if (car.driftTier > 0 && car.vf > 12) {
@@ -374,10 +376,32 @@ export function stepCarPhysics(
       }
       car.drifting = false;
       car.driftDir = 0;
+      car.driftEntry = 0;
       car.driftCharge = 0;
       car.driftTier = 0;
     }
   }
+
+  // Deterministic icy patches on Frostpine Snow so the winter track has its own slippery mechanical identity!
+  let onIce = false;
+  if (track.hasSnow && car.airY < 0.25 && !car.offRoad && !car.onSidewalk) {
+    if (track.icePatches && track.icePatches.length > 0) {
+      for (let i = 0; i < track.icePatches.length; i++) {
+        const ip = track.icePatches[i];
+        const dx = car.pos.x - ip.pos.x;
+        const dz = car.pos.z - ip.pos.z;
+        if (dx * dx + dz * dz < ip.r * ip.r) {
+          onIce = true;
+          break;
+        }
+      }
+    } else {
+      // Smooth wave of slippery packed-ice zones along Frostpine's track progress `u`
+      const wave = Math.sin(q.u * Math.PI * 14.0);
+      if (wave > 0.72 && Math.abs(q.lateral) < track.roadHalfWidth * 0.88) onIce = true;
+    }
+  }
+  car.onIce = onIce;
 
   if (car.drifting) {
     const deepCarve = steer * car.driftDir > 0.15 ? 1.42 : 0.95;
@@ -385,34 +409,35 @@ export function stepCarPhysics(
     car.driftTier = car.driftCharge >= 0.88 ? 3 : car.driftCharge >= 0.52 ? 2 : car.driftCharge >= 0.20 ? 1 : 0;
   }
 
-  // ---- Steering & High-Precision Drift Cornering Dynamics ----
+  // ---- Steering & Silky Progressive Drift Cornering Dynamics ----
   const speedRatio = clamp(Math.abs(car.vf) / 12.0, 0, 1);
   const reverseSign = car.vf >= -0.2 ? 1 : -1;
-  // Normal steering calms gently at 250+ km/h; DRIFTING keeps 100% full razor-sharp turning authority!
   const highSpeedCalm = car.drifting
     ? 1.0
     : 1 - clamp((Math.abs(car.vf) - 36) / 98, 0, 0.34);
   const sens = car.isPlayer && settings ? clamp(settings.steerSensitivity ?? 1.0, 0.45, 1.8) : 1.0;
   const driftStyle = car.isPlayer && settings ? settings.driftStyle : 'standard';
-  const driftTurnMult = (driftStyle === 'snappy' ? 1.22 : driftStyle === 'smooth' ? 0.88 : 1.0) * tun.driftMult;
+  const driftTurnMult = (driftStyle === 'snappy' ? 1.18 : driftStyle === 'smooth' ? 0.86 : 1.0) * tun.driftMult;
   const airSteerScale = car.airY > 0.25 ? 0.22 : 1.0;
+  const entryEase = car.drifting ? (car.driftEntry * car.driftEntry * (3 - 2 * car.driftEntry)) : 0;
 
   let turnCommand = steer * sens;
   let driftInto = 0;
   if (car.drifting && car.driftDir !== 0) {
-    // Steer INTO the drift to snap a razor-sharp L-shaped corner; release to glide; counter-steer to straighten!
+    // Steer INTO the drift to carve tight corners; ease off to glide wide; counter-steer to straighten smoothly!
     driftInto = clamp(steer * sens, -1.2, 1.2) * car.driftDir;
-    const arcStrength = clamp(0.62 + driftInto * 1.15, -0.22, 1.76);
-    turnCommand = car.driftDir * arcStrength * driftTurnMult;
+    const arcStrength = clamp(0.42 + driftInto * 0.95, -0.30, 1.52);
+    const blendedTarget = car.driftDir * arcStrength * driftTurnMult;
+    turnCommand = turnCommand + (blendedTarget - turnCommand) * entryEase;
 
-    // Smooth tire-scrub entry speed trim when carving full-lock into a sharp L-bend so your turn radius stays razor-tight!
     if (driftInto > 0.2 && car.vf > 48 && car.highlighterTimer <= 0) {
-      car.vf = damp(car.vf, 46, 3.8 * clamp(driftInto, 0.25, 1.0), dt);
+      car.vf = damp(car.vf, 46, 3.2 * clamp(driftInto, 0.25, 1.0), dt);
     }
   }
 
-  // Drifting rotates dramatically sharper than normal steering (4.75 vs 2.35 rad/s) — true last-second L-curve control!
-  const baseTurnRate = car.drifting ? 4.75 : 2.35 * (0.94 + tun.driftMult * 0.06);
+  // Smooth ramp from normal turn rate (2.35) up to playful kart drift rate (3.65) — zero sudden snap!
+  const normalRate = 2.35 * (0.94 + tun.driftMult * 0.06);
+  const baseTurnRate = car.drifting ? normalRate + (3.65 - normalRate) * entryEase : normalRate;
   const yawDelta = -turnCommand * baseTurnRate * speedRatio * highSpeedCalm * reverseSign * airSteerScale * dt;
   car.yaw = wrapAngle(car.yaw + yawDelta);
 
@@ -422,25 +447,26 @@ export function stepCarPhysics(
   const oldVl = car.vl;
 
   if (car.drifting) {
-    // Redirect 100% of forward velocity cleanly into the new heading (ZERO outward wall washout!)
-    car.vf = oldVf * Math.max(0.97, cy);
-    car.vl = oldVl * cy * 0.7;
-    // Strong smooth inward apex-bite pull so the car carves tight L-corners on rails!
-    const targetApexPull = driftInto > 0.05 ? car.driftDir * 6.8 * clamp(driftInto, 0, 1.15) : 0;
-    car.vl = damp(car.vl, targetApexPull, 18.0, dt);
-    car.vl = clamp(car.vl, -9.0, 9.0);
+    car.vf = oldVf * Math.max(0.975, cy);
+    const iceGlide = onIce ? 0.88 : 1.0;
+    car.vl = oldVl * cy * (onIce ? 0.88 : 0.78);
+    // Gentle progressive inward apex pull so the slide arcs smoothly like Mario Kart
+    const targetApexPull = (driftInto > 0.05 ? car.driftDir * 4.8 * clamp(driftInto, 0, 1.1) : 0) * entryEase * iceGlide;
+    car.vl = damp(car.vl, targetApexPull, onIce ? 6.5 : 10.5, dt);
+    car.vl = clamp(car.vl, -8.5, 8.5);
   } else {
     car.vf = oldVf * cy - oldVl * sy * 0.62;
-    car.vl = oldVf * sy * 0.44 + oldVl * cy;
+    car.vl = oldVf * sy * (onIce ? 0.62 : 0.44) + oldVl * cy;
     const rainSlip = 1.0 - wetness * 0.14;
-    const lateralGrip = (car.airY > 0.25 ? 1.2 : car.offRoad ? 6.8 : 11.4 * tun.gripMult) * rainSlip;
+    const iceSlip = onIce ? 0.36 : 1.0;
+    const lateralGrip = (car.airY > 0.25 ? 1.2 : car.offRoad ? 6.8 : 11.4 * tun.gripMult) * rainSlip * iceSlip;
     car.vl = damp(car.vl, 0, lateralGrip, dt);
     car.vl = clamp(car.vl, -20.0, 20.0);
   }
 
-  // Crisp, dramatic tail-out visual powerslide angle so the car clearly turns to face the corner!
-  const targetSlip = car.drifting ? -car.driftDir * (0.34 + clamp(Math.abs(turnCommand) * 0.14, 0, 0.24)) : 0;
-  car.driftVisualSlip = damp(car.driftVisualSlip || 0, targetSlip, 14, dt);
+  // Smooth, natural tail-out visual powerslide angle (zero instant sideways whip!)
+  const targetSlip = car.drifting ? -car.driftDir * (0.20 + clamp(Math.abs(turnCommand) * 0.10, 0, 0.15)) * entryEase : 0;
+  car.driftVisualSlip = damp(car.driftVisualSlip || 0, targetSlip, car.drifting ? 7.8 : 10.5, dt);
 
   // ---- Integrate World Position ----
   let vx = fx * car.vf + rx * car.vl;
